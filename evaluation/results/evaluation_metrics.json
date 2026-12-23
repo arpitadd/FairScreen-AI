@@ -1,0 +1,67 @@
+{
+  "semantic_model": "tfidf-fallback",
+  "jobs_evaluated": 3,
+  "resumes_per_job": 10,
+  "hybrid": {
+    "P@3": 1.0,
+    "P@5": 0.6,
+    "NDCG@3": 1.0,
+    "NDCG@5": 1.0
+  },
+  "tfidf_baseline": {
+    "P@3": 0.8889,
+    "P@5": 0.6,
+    "NDCG@3": 0.9679,
+    "NDCG@5": 0.9959
+  },
+  "per_job": [
+    {
+      "job_id": "job_fullstack",
+      "title": "Junior Full Stack Developer",
+      "hybrid": {
+        "P@3": 1.0,
+        "NDCG@3": 1.0,
+        "P@5": 0.6,
+        "NDCG@5": 1.0
+      },
+      "tfidf_baseline": {
+        "P@3": 0.6667,
+        "NDCG@3": 0.9038,
+        "P@5": 0.6,
+        "NDCG@5": 0.9876
+      }
+    },
+    {
+      "job_id": "job_aiml",
+      "title": "Python AI/ML Intern",
+      "hybrid": {
+        "P@3": 1.0,
+        "NDCG@3": 1.0,
+        "P@5": 0.6,
+        "NDCG@5": 1.0
+      },
+      "tfidf_baseline": {
+        "P@3": 1.0,
+        "NDCG@3": 1.0,
+        "P@5": 0.6,
+        "NDCG@5": 1.0
+      }
+    },
+    {
+      "job_id": "job_backend",
+      "title": "Backend Engineer (Node.js)",
+      "hybrid": {
+        "P@3": 1.0,
+        "NDCG@3": 1.0,
+        "P@5": 0.6,
+        "NDCG@5": 1.0
+      },
+      "tfidf_baseline": {
+        "P@3": 1.0,
+        "NDCG@3": 1.0,
+        "P@5": 0.6,
+        "NDCG@5": 1.0
+      }
+    }
+  ]
+}

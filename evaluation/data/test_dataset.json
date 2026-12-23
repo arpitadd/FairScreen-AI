@@ -1,0 +1,114 @@
+{
+  "jobs": [
+    {
+      "id": "job_fullstack",
+      "title": "Junior Full Stack Developer",
+      "description": "Looking for a full stack web developer to build responsive user interfaces using React and Tailwind CSS, create REST APIs with Node.js and Express, and store data in MongoDB with JWT authentication.",
+      "required_skills": ["react", "node.js", "express", "mongodb", "rest api", "jwt"],
+      "nice_to_have_skills": ["tailwind css", "git", "docker"],
+      "min_experience_years": 1.0
+    },
+    {
+      "id": "job_aiml",
+      "title": "Python AI/ML Intern",
+      "description": "Seeking a Python intern passionate about NLP, machine learning, and data analysis. Experience with spaCy, scikit-learn, Sentence-Transformers, FastAPI, or PyTorch is strongly preferred.",
+      "required_skills": ["python", "machine learning", "nlp", "scikit-learn", "fastapi"],
+      "nice_to_have_skills": ["spacy", "sentence-transformers", "pandas", "numpy"],
+      "min_experience_years": 0.0
+    },
+    {
+      "id": "job_backend",
+      "title": "Backend Engineer (Node.js)",
+      "description": "Build scalable backend microservices, design database schemas in MongoDB or PostgreSQL, implement authentication using JWT/OAuth, write unit tests, and deploy containerized services with Docker.",
+      "required_skills": ["node.js", "express", "mongodb", "rest api", "docker", "jwt"],
+      "nice_to_have_skills": ["postgresql", "redis", "git", "ci/cd"],
+      "min_experience_years": 1.5
+    }
+  ],
+  "resumes": [
+    {
+      "id": "r01",
+      "label": "Strong MERN + JWT",
+      "anonymized_text": "Full stack developer with 1.5 years of experience building responsive web apps with React, Tailwind CSS, Node.js, Express, and MongoDB. Designed REST APIs secured with JWT authentication and deployed with Git and Docker.",
+      "skills": ["react", "tailwind css", "node.js", "express", "mongodb", "rest api", "jwt", "git", "docker"],
+      "experience_years": 1.5
+    },
+    {
+      "id": "r02",
+      "label": "Backend Node + Microservices",
+      "anonymized_text": "Backend software engineer with 2 years experience designing Node.js and Express microservices. Worked with MongoDB, PostgreSQL, Redis, JWT auth, Docker containers, and CI/CD pipelines. Built reliable REST APIs.",
+      "skills": ["node.js", "express", "mongodb", "postgresql", "redis", "jwt", "docker", "ci/cd", "rest api", "git"],
+      "experience_years": 2.0
+    },
+    {
+      "id": "r03",
+      "label": "NLP & FastAPI Student",
+      "anonymized_text": "Final year B.Tech IT student specializing in natural language processing and Python. Built a resume screening microservice using FastAPI, spaCy, Sentence-Transformers, scikit-learn, pandas, and numpy.",
+      "skills": ["python", "nlp", "machine learning", "fastapi", "spacy", "sentence-transformers", "scikit-learn", "pandas", "numpy"],
+      "experience_years": 0.5
+    },
+    {
+      "id": "r04",
+      "label": "Web Dev Fresher (React/Node)",
+      "anonymized_text": "Computer science graduate who built e-commerce and blog websites using ReactJS, Node.js, Express, MongoDB, and HTML/CSS. Integrated token-based login and Git version control during a 6-month internship.",
+      "skills": ["react", "node.js", "express", "mongodb", "html", "css", "git", "jwt"],
+      "experience_years": 0.5
+    },
+    {
+      "id": "r05",
+      "label": "ML/Data Science Intern",
+      "anonymized_text": "Data science intern skilled in Python, machine learning, deep learning, PyTorch, scikit-learn, pandas, and data visualization. Created text classification pipelines for customer feedback.",
+      "skills": ["python", "machine learning", "deep learning", "pytorch", "scikit-learn", "pandas", "data visualization", "nlp"],
+      "experience_years": 0.5
+    },
+    {
+      "id": "r06",
+      "label": "Java Spring Boot Backend",
+      "anonymized_text": "Java backend developer with 2 years experience building RESTful services in Spring Boot and MySQL. Experienced with Docker, microservices, JUnit, and Git.",
+      "skills": ["java", "spring boot", "mysql", "rest api", "docker", "microservices", "junit", "git"],
+      "experience_years": 2.0
+    },
+    {
+      "id": "r07",
+      "label": "Frontend UI Developer",
+      "anonymized_text": "Frontend developer with 1 year experience creating accessible interfaces with React, Next.js, Tailwind CSS, TypeScript, and Figma. Focused on performance and responsive design.",
+      "skills": ["react", "next.js", "tailwind css", "typescript", "figma", "responsive design", "html", "css"],
+      "experience_years": 1.0
+    },
+    {
+      "id": "r08",
+      "label": "Python Flask/Django Dev",
+      "anonymized_text": "Python web developer with 1 year building APIs using Flask, Django, and PostgreSQL. Familiar with Docker, Git, and basic machine learning workflows.",
+      "skills": ["python", "flask", "django", "postgresql", "docker", "git", "machine learning"],
+      "experience_years": 1.0
+    },
+    {
+      "id": "r09",
+      "label": "Graphic Designer (Non-Dev)",
+      "anonymized_text": "Creative graphic designer experienced in Adobe Photoshop, Illustrator, Figma, branding, posters, and social media graphics for marketing campaigns.",
+      "skills": ["figma"],
+      "experience_years": 2.0
+    },
+    {
+      "id": "r10",
+      "label": "Digital Marketing / Sales",
+      "anonymized_text": "Marketing executive skilled in SEO, Google Ads, content writing, email campaigns, CRM management, and B2B lead generation with 3 years of experience.",
+      "skills": [],
+      "experience_years": 3.0
+    }
+  ],
+  "relevance_labels": {
+    "job_fullstack": {
+      "r01": 3, "r04": 2, "r02": 2, "r07": 1, "r06": 1,
+      "r03": 1, "r08": 1, "r05": 0, "r09": 0, "r10": 0
+    },
+    "job_aiml": {
+      "r03": 3, "r05": 3, "r08": 2, "r01": 0, "r02": 0,
+      "r04": 0, "r06": 0, "r07": 0, "r09": 0, "r10": 0
+    },
+    "job_backend": {
+      "r02": 3, "r01": 2, "r06": 2, "r04": 1, "r08": 1,
+      "r03": 1, "r07": 0, "r05": 0, "r09": 0, "r10": 0
+    }
+  }
+}

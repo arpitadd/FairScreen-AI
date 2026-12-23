@@ -1,0 +1,64 @@
+{
+  "programming_languages": [
+    "python", "java", "javascript", "typescript", "c", "c++", "c#", "go",
+    "rust", "kotlin", "swift", "php", "ruby", "scala", "r", "sql", "bash"
+  ],
+  "frontend": [
+    "react", "next.js", "vue", "angular", "html", "css", "tailwind css",
+    "bootstrap", "redux", "sass", "webpack", "vite", "responsive design",
+    "ui/ux", "figma"
+  ],
+  "backend": [
+    "node.js", "express", "fastapi", "flask", "django", "spring boot",
+    "rest api", "graphql", "microservices", "jwt", "oauth", "websockets",
+    "multer", "mongoose"
+  ],
+  "databases": [
+    "mongodb", "mysql", "postgresql", "sqlite", "redis", "firebase",
+    "oracle", "cassandra", "dynamodb", "elasticsearch", "supabase"
+  ],
+  "ai_ml_nlp": [
+    "machine learning", "deep learning", "nlp", "spacy", "nltk",
+    "sentence-transformers", "scikit-learn", "tensorflow", "pytorch",
+    "pandas", "numpy", "opencv", "transformers", "tf-idf", "llm",
+    "data analysis", "data visualization", "power bi", "tableau"
+  ],
+  "cloud_devops": [
+    "git", "github", "gitlab", "docker", "kubernetes", "aws", "azure",
+    "google cloud", "ci/cd", "linux", "nginx", "jenkins", "github actions",
+    "terraform", "vercel", "netlify", "render"
+  ],
+  "testing_tools": [
+    "jest", "pytest", "junit", "selenium", "cypress", "postman",
+    "unit testing", "swagger", "jira", "agile", "scrum"
+  ],
+  "cs_fundamentals": [
+    "data structures", "algorithms", "oop", "dbms", "operating systems",
+    "computer networks", "system design", "software engineering"
+  ],
+  "aliases": {
+    "reactjs": "react",
+    "react.js": "react",
+    "nextjs": "next.js",
+    "nodejs": "node.js",
+    "expressjs": "express",
+    "express.js": "express",
+    "tailwind": "tailwind css",
+    "tailwindcss": "tailwind css",
+    "postgres": "postgresql",
+    "mongo": "mongodb",
+    "js": "javascript",
+    "ts": "typescript",
+    "py": "python",
+    "sklearn": "scikit-learn",
+    "gcp": "google cloud",
+    "natural language processing": "nlp",
+    "dsa": "data structures",
+    "object oriented programming": "oop",
+    "restful api": "rest api",
+    "rest apis": "rest api",
+    "html5": "html",
+    "css3": "css",
+    "c/c++": "c++"
+  }
+}

@@ -1,0 +1,31 @@
+job_id,job_title,resume_id,resume_label,manual_relevance,hybrid_score,tfidf_score
+job_fullstack,Junior Full Stack Developer,r01,Strong MERN + JWT,3,80.7,59.73
+job_fullstack,Junior Full Stack Developer,r02,Backend Node + Microservices,2,61.1,26.31
+job_fullstack,Junior Full Stack Developer,r03,NLP & FastAPI Student,1,10.6,1.86
+job_fullstack,Junior Full Stack Developer,r04,Web Dev Fresher (React/Node),2,46.9,17.94
+job_fullstack,Junior Full Stack Developer,r05,ML/Data Science Intern,0,11.2,5.86
+job_fullstack,Junior Full Stack Developer,r06,Java Spring Boot Backend,1,31.1,3.88
+job_fullstack,Junior Full Stack Developer,r07,Frontend UI Developer,1,35.8,25.48
+job_fullstack,Junior Full Stack Developer,r08,Python Flask/Django Dev,1,27.7,11.74
+job_fullstack,Junior Full Stack Developer,r09,Graphic Designer (Non-Dev),0,20.0,0.0
+job_fullstack,Junior Full Stack Developer,r10,Digital Marketing / Sales,0,20.0,0.0
+job_aiml,Python AI/ML Intern,r01,Strong MERN + JWT,0,20.6,1.29
+job_aiml,Python AI/ML Intern,r02,Backend Node + Microservices,0,20.6,1.2
+job_aiml,Python AI/ML Intern,r03,NLP & FastAPI Student,3,68.9,29.48
+job_aiml,Python AI/ML Intern,r04,Web Dev Fresher (React/Node),0,20.0,0.0
+job_aiml,Python AI/ML Intern,r05,ML/Data Science Intern,3,62.8,42.31
+job_aiml,Python AI/ML Intern,r06,Java Spring Boot Backend,0,20.7,1.52
+job_aiml,Python AI/ML Intern,r07,Frontend UI Developer,0,20.7,1.43
+job_aiml,Python AI/ML Intern,r08,Python Flask/Django Dev,2,39.0,18.18
+job_aiml,Python AI/ML Intern,r09,Graphic Designer (Non-Dev),0,20.0,0.0
+job_aiml,Python AI/ML Intern,r10,Digital Marketing / Sales,0,20.7,1.35
+job_backend,Backend Engineer (Node.js),r01,Strong MERN + JWT,2,65.3,29.43
+job_backend,Backend Engineer (Node.js),r02,Backend Node + Microservices,3,73.6,37.8
+job_backend,Backend Engineer (Node.js),r03,NLP & FastAPI Student,1,7.3,1.92
+job_backend,Backend Engineer (Node.js),r04,Web Dev Fresher (React/Node),1,36.4,14.59
+job_backend,Backend Engineer (Node.js),r05,ML/Data Science Intern,0,6.7,0.0
+job_backend,Backend Engineer (Node.js),r06,Java Spring Boot Backend,2,37.8,17.63
+job_backend,Backend Engineer (Node.js),r07,Frontend UI Developer,0,15.6,7.61
+job_backend,Backend Engineer (Node.js),r08,Python Flask/Django Dev,1,25.1,9.56
+job_backend,Backend Engineer (Node.js),r09,Graphic Designer (Non-Dev),0,20.0,0.0
+job_backend,Backend Engineer (Node.js),r10,Digital Marketing / Sales,0,20.0,0.0

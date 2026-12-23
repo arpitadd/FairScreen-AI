@@ -1,0 +1,266 @@
+const Application = require("../models/Application");
+const Job = require("../models/Job");
+const Resume = require("../models/Resume");
+const { matchResumeWithAI } = require("../services/aiService");
+const { applicationsToCsv } = require("../services/csvExport");
+
+const VALID_DECISIONS = [
+  "under_review",
+  "shortlisted",
+  "interview",
+  "on_hold",
+  "not_selected",
+];
+
+/**
+ * POST /api/applications (Candidate only)
+ * Applies to a job with a chosen resume (or candidate's latest resume).
+ * Calls FastAPI /match using ANONYMIZED resume data only.
+ */
+const applyToJob = async (req, res, next) => {
+  try {
+    const { jobId, resumeId } = req.body;
+    if (!jobId) {
+      return res.status(400).json({ message: "jobId is required" });
+    }
+
+    const job = await Job.findById(jobId);
+    if (!job || job.status !== "open") {
+      return res.status(404).json({ message: "Open job not found" });
+    }
+
+    const resume = resumeId
+      ? await Resume.findOne({ _id: resumeId, candidateId: req.user._id })
+      : await Resume.findOne({ candidateId: req.user._id }).sort({ createdAt: -1 });
+
+    if (!resume) {
+      return res.status(400).json({
+        message: "Please upload a resume before applying to a job",
+      });
+    }
+
+    let matchResult;
+    try {
+      matchResult = await matchResumeWithAI({ resume, job });
+    } catch (aiErr) {
+      const detail =
+        aiErr.response?.data?.detail ||
+        "AI matching service is unavailable. Make sure FastAPI is running on port 8000.";
+      return res.status(502).json({ message: detail });
+    }
+
+    const scoreData = {
+      total: matchResult.score?.total ?? 0,
+      skillScore: matchResult.score?.skill_score ?? 0,
+      semanticScore: matchResult.score?.semantic_score ?? 0,
+      experienceScore: matchResult.score?.experience_score ?? 0,
+    };
+
+    const explanationData = {
+      matchedSkills: matchResult.explanation?.matched_skills || [],
+      missingSkills: matchResult.explanation?.missing_skills || [],
+      niceToHaveMatched: matchResult.explanation?.nice_to_have_matched || [],
+      summary: matchResult.explanation?.summary || "",
+      breakdownText: matchResult.explanation?.breakdown_text || [],
+      semanticMethod: matchResult.explanation?.semantic_method || "",
+    };
+
+    // Upsert so re-applying with an updated resume refreshes score & suggestions
+    const application = await Application.findOneAndUpdate(
+      { jobId: job._id, candidateId: req.user._id },
+      {
+        jobId: job._id,
+        candidateId: req.user._id,
+        resumeId: resume._id,
+        score: scoreData,
+        explanation: explanationData,
+        suggestions: matchResult.suggestions || [],
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    )
+      .populate("jobId", "title location requiredSkills minExperienceYears status")
+      .populate("resumeId", "originalFileName parsedData removedPiiFields");
+
+    return res.status(201).json({ application });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/mine (Candidate only)
+ */
+const getMyApplications = async (req, res, next) => {
+  try {
+    const applications = await Application.find({ candidateId: req.user._id })
+      .populate("jobId", "title location requiredSkills minExperienceYears status recruiterId")
+      .populate("resumeId", "originalFileName parsedData removedPiiFields")
+      .sort({ createdAt: -1 });
+
+    return res.json({ applications });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * Helper to fetch & filter ranked applications for a recruiter-owned job.
+ */
+const fetchFilteredRankedApplications = async (jobId, recruiterId, query) => {
+  const job = await Job.findById(jobId);
+  if (!job) {
+    const err = new Error("Job not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  if (job.recruiterId.toString() !== recruiterId.toString()) {
+    const err = new Error("You can only view candidates for your own jobs");
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const filter = { jobId: job._id };
+  if (query.minScore !== undefined && query.minScore !== "") {
+    filter["score.total"] = { $gte: Number(query.minScore) };
+  }
+  if (query.decision && VALID_DECISIONS.includes(query.decision)) {
+    filter.recruiterDecision = query.decision;
+  }
+
+  let applications = await Application.find(filter)
+    .populate("candidateId", "name email")
+    .populate("resumeId", "originalFileName parsedData removedPiiFields anonymizedText")
+    .sort({ "score.total": -1, createdAt: 1 });
+
+  // Filter by required skill or minimum experience years (stored inside resumeId.parsedData)
+  if (query.skill) {
+    const skillQuery = String(query.skill).trim().toLowerCase();
+    applications = applications.filter((app) =>
+      (app.resumeId?.parsedData?.skills || []).some((s) => s.toLowerCase().includes(skillQuery))
+    );
+  }
+  if (query.minExp !== undefined && query.minExp !== "") {
+    const minExp = Number(query.minExp);
+    applications = applications.filter(
+      (app) => (app.resumeId?.parsedData?.totalExperienceYears ?? 0) >= minExp
+    );
+  }
+
+  return { job, applications };
+};
+
+/**
+ * GET /api/applications/job/:jobId (Recruiter owner only)
+ * Ranked candidate list with filters: minScore, skill, minExp, decision
+ */
+const getRankedCandidatesForJob = async (req, res, next) => {
+  try {
+    const { job, applications } = await fetchFilteredRankedApplications(
+      req.params.jobId,
+      req.user._id,
+      req.query
+    );
+    return res.json({ job, applications });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ message: err.message });
+    }
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/job/:jobId/export (Recruiter owner only)
+ * Download ranked candidate list as CSV
+ */
+const exportRankedCandidatesCsv = async (req, res, next) => {
+  try {
+    const { job, applications } = await fetchFilteredRankedApplications(
+      req.params.jobId,
+      req.user._id,
+      req.query
+    );
+    const csv = applicationsToCsv(applications);
+    const safeTitle = job.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="candidates-${safeTitle || "job"}.csv"`);
+    return res.status(200).send(csv);
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ message: err.message });
+    }
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/:id (Owner candidate or job's recruiter)
+ */
+const getApplicationById = async (req, res, next) => {
+  try {
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("candidateId", "name email")
+      .populate("resumeId", "originalFileName parsedData removedPiiFields anonymizedText");
+
+    if (!application) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+
+    const isCandidateOwner =
+      application.candidateId?._id.toString() === req.user._id.toString();
+    const isRecruiterOwner =
+      application.jobId?.recruiterId?.toString() === req.user._id.toString();
+
+    if (!isCandidateOwner && !isRecruiterOwner) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    return res.json({ application });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * PATCH /api/applications/:id/decision (Recruiter owner only)
+ * Human-in-the-loop final decision update.
+ */
+const updateDecision = async (req, res, next) => {
+  try {
+    const { decision, notes } = req.body;
+    if (!decision || !VALID_DECISIONS.includes(decision)) {
+      return res.status(400).json({
+        message: `decision must be one of: ${VALID_DECISIONS.join(", ")}`,
+      });
+    }
+
+    const application = await Application.findById(req.params.id).populate("jobId");
+    if (!application) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+    if (application.jobId?.recruiterId?.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "You can only update decisions for your own jobs" });
+    }
+
+    application.recruiterDecision = decision;
+    if (notes !== undefined) {
+      application.recruiterNotes = String(notes).trim();
+    }
+    application.decidedAt = new Date();
+    await application.save();
+
+    return res.json({ application });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+module.exports = {
+  applyToJob,
+  getMyApplications,
+  getRankedCandidatesForJob,
+  exportRankedCandidatesCsv,
+  getApplicationById,
+  updateDecision,
+};
