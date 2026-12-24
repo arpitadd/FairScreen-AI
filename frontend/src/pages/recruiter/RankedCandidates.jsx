@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Download, ArrowLeft, Eye, EyeOff, MessageSquare, Swords, X, UsersRound, Gem } from "lucide-react";
+import { Download, ArrowLeft, Eye, EyeOff, MessageSquare, Swords, X, UsersRound, Gem, CopyCheck } from "lucide-react";
 import api from "../../api/client";
 import ScoreBadge from "../../components/ScoreBadge";
 import SkillChips from "../../components/SkillChips";
@@ -40,6 +40,18 @@ export default function RankedCandidates() {
   const [buildingTeam, setBuildingTeam] = useState(false);
   const [gemResult, setGemResult] = useState(null);
   const [loadingGems, setLoadingGems] = useState(false);
+  const [dupResult, setDupResult] = useState(null);
+  const [loadingDups, setLoadingDups] = useState(false);
+
+  const handleCheckDuplicates = async () => {
+    setLoadingDups(true);
+    try {
+      const { data } = await api.get(`/applications/job/${jobId}/duplicates`);
+      setDupResult(data);
+    } finally {
+      setLoadingDups(false);
+    }
+  };
 
   const handleBuildTeam = async (teamSize = 3) => {
     setBuildingTeam(true);
@@ -206,6 +218,14 @@ export default function RankedCandidates() {
           </button>
 
           <button
+            onClick={handleCheckDuplicates}
+            disabled={loadingDups || applications.length < 2}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-40"
+          >
+            <CopyCheck className="h-4 w-4" /> {loadingDups ? "Checking..." : "Duplicates"}
+          </button>
+
+          <button
             onClick={handleExportCsv}
             disabled={exporting || applications.length === 0}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -336,6 +356,32 @@ export default function RankedCandidates() {
                   <Link to={`/recruiter/applications/${g.applicationId}`} className="font-semibold text-indigo-600 hover:underline">
                     Review →
                   </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {/* Duplicate & Plagiarism Detector Results */}
+      {dupResult && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-rose-900 flex items-center gap-2">
+              <CopyCheck className="h-5 w-5 text-rose-600" />
+              Duplicate & Near-Identical Content Check ({dupResult.totalFlags})
+            </h2>
+            <button onClick={() => setDupResult(null)} className="text-rose-700 hover:text-rose-900">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          {dupResult.duplicates.length === 0 ? (
+            <p className="text-xs text-emerald-800">No repeat emails or near-identical project descriptions detected.</p>
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {dupResult.duplicates.map((d, i) => (
+                <li key={i} className="rounded-lg bg-white border border-rose-200 p-3 text-slate-800">
+                  <strong>[{d.severity.toUpperCase()}] {d.candidateA} vs {d.candidateB}:</strong> {d.reason}
                 </li>
               ))}
             </ul>

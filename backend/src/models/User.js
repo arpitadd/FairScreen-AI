@@ -31,6 +31,11 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    dataRetentionDays: {
+      type: Number,
+      default: 90,
+      enum: [30, 90, 180, 365],
+    },
   },
   { timestamps: true }
 );

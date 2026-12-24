@@ -118,8 +118,12 @@ const resumeSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ["upload", "builder"],
+      enum: ["upload", "builder", "email_intake"],
       default: "upload",
+    },
+    expiresAt: {
+      type: Date,
+      default: () => new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
     },
     rawText: {
       type: String,

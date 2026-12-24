@@ -192,6 +192,26 @@ export default function CandidateDetail() {
     load();
   }, [id]);
 
+  const handleApproveInvite = async () => {
+    setScheduling(true);
+    setInterviewMsg("");
+    try {
+      const { data } = await api.post(`/applications/${id}/approve-invite`, {
+        meetingLink: interviewForm.meetingLink,
+        inviteDraft: app.interview?.inviteDraft,
+      });
+      setApp((prev) => ({
+        ...prev,
+        recruiterDecision: data.application.recruiterDecision,
+        interview: data.application.interview,
+      }));
+      setDecision(data.application.recruiterDecision);
+      setInterviewMsg("Draft invite approved and interview confirmed!");
+    } finally {
+      setScheduling(false);
+    }
+  };
+
   const handleScheduleInterview = async (e) => {
     e.preventDefault();
     setScheduling(true);
@@ -480,6 +500,33 @@ export default function CandidateDetail() {
             </span>
           )}
         </div>
+
+        {/* Approve Candidate's Requested Slot & Drafted Invite */}
+        {app.interview?.candidateRequestedSlot && (
+          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2.5 text-xs">
+            <div className="font-bold text-emerald-900">
+              Candidate Requested Slot: {new Date(app.interview.candidateRequestedSlot).toLocaleString()}
+              {app.interview.inviteApproved && (
+                <span className="ml-2 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">Approved</span>
+              )}
+            </div>
+            {app.interview.inviteDraft && (
+              <pre className="whitespace-pre-wrap rounded-lg bg-white border border-emerald-200 p-3 font-sans text-xs text-slate-700">
+                {app.interview.inviteDraft}
+              </pre>
+            )}
+            {!app.interview.inviteApproved && (
+              <button
+                type="button"
+                onClick={handleApproveInvite}
+                disabled={scheduling}
+                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                Approve & Confirm Draft Invite
+              </button>
+            )}
+          </div>
+        )}
       </form>
 
       {/* Human-in-the-loop Decision Panel */}

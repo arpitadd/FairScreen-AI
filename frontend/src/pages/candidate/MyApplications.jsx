@@ -36,6 +36,21 @@ export default function MyApplications() {
   const [simulated, setSimulated] = useState({});
   // Map of applicationId -> "Ask Why Not Me" response
   const [whyMap, setWhyMap] = useState({});
+  // Slot picker state for shortlisted candidates
+  const [slotForm, setSlotForm] = useState({});
+  const [slotMsg, setSlotMsg] = useState({});
+
+  const handleRequestSlot = async (appId) => {
+    const picked = slotForm[appId] || {};
+    if (!picked.slotDate) return;
+    const { data } = await api.post(`/applications/${appId}/request-slot`, {
+      slotDate: picked.slotDate,
+      mode: picked.mode || "online",
+      notes: picked.notes || "",
+    });
+    setApplications((prev) => prev.map((a) => (a._id === appId ? { ...a, interview: data.application.interview } : a)));
+    setSlotMsg((prev) => ({ ...prev, [appId]: "Preferred slot sent! Draft invite awaits recruiter approval." }));
+  };
 
   const handleAskWhyNotMe = async (appId) => {
     const { data } = await api.get(`/applications/${appId}/why-not-me`);
@@ -214,6 +229,58 @@ export default function MyApplications() {
                     )}
                     {app.interview.notes && (
                       <p className="text-xs text-indigo-700">{app.interview.notes}</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Candidate Self-Serve Slot Picker (when shortlisted!) */}
+                {app.recruiterDecision === "shortlisted" && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5 text-xs">
+                    <div className="font-semibold text-emerald-900 flex items-center gap-1.5">
+                      <Calendar className="h-4 w-4" /> You&apos;re Shortlisted! Pick Your Preferred Interview Slot
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="datetime-local"
+                        value={slotForm[app._id]?.slotDate || ""}
+                        onChange={(e) =>
+                          setSlotForm((prev) => ({
+                            ...prev,
+                            [app._id]: { ...(prev[app._id] || {}), slotDate: e.target.value },
+                          }))
+                        }
+                        className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <select
+                        value={slotForm[app._id]?.mode || "online"}
+                        onChange={(e) =>
+                          setSlotForm((prev) => ({
+                            ...prev,
+                            [app._id]: { ...(prev[app._id] || {}), mode: e.target.value },
+                          }))
+                        }
+                        className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="online">Online</option>
+                        <option value="in_person">In Person</option>
+                        <option value="phone">Phone</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRequestSlot(app._id)}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                      >
+                        Send Slot Request
+                      </button>
+                    </div>
+                    {slotMsg[app._id] && (
+                      <p className="text-emerald-800 font-medium">{slotMsg[app._id]}</p>
+                    )}
+                    {app.interview?.candidateRequestedSlot && !app.interview?.inviteApproved && (
+                      <p className="text-amber-800">
+                        Pending recruiter approval for:{" "}
+                        <strong>{new Date(app.interview.candidateRequestedSlot).toLocaleString()}</strong>
+                      </p>
                     )}
                   </div>
                 )}

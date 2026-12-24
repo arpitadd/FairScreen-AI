@@ -584,6 +584,216 @@ const getConfidenceMeter = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/applications/email-intake (Recruiter only)
+ * Pulls a resume email from a test inbox, extracts skills, strips PII, scores it
+ * against the target job, and saves it straight to the ranked candidate list!
+ */
+const ingestEmailResume = async (req, res, next) => {
+  try {
+    const bcrypt = require("bcryptjs");
+    const User = require("../models/User");
+    const { anonymizeFallbackText, extractSkillsFromText } = require("../services/finalFeaturesService");
+    const { runIntegrityCheck } = require("../services/verificationService");
+    const { scoreLocalHybrid } = require("../services/innovationService");
+
+    const { jobId, senderName, senderEmail, subject, body } = req.body;
+    if (!jobId || !senderEmail || !body) {
+      return res.status(400).json({ message: "jobId, senderEmail, and body are required" });
+    }
+
+    const job = await Job.findById(jobId);
+    if (!job || job.recruiterId.toString() !== req.user._id.toString()) {
+      return res.status(404).json({ message: "Job not found or access denied" });
+    }
+
+    const cleanEmail = String(senderEmail).trim().toLowerCase();
+    let candidate = await User.findOne({ email: cleanEmail });
+    if (!candidate) {
+      const passwordHash = await bcrypt.hash(`email-intake-${Date.now()}`, 10);
+      candidate = await User.create({
+        name: String(senderName || cleanEmail.split("@")[0]).trim(),
+        email: cleanEmail,
+        passwordHash,
+        role: "candidate",
+      });
+    }
+
+    const { anonymizedText, removedPiiFields } = anonymizeFallbackText(body);
+    const skills = extractSkillsFromText(anonymizedText);
+
+    const resume = await Resume.create({
+      candidateId: candidate._id,
+      originalFileName: `${subject || "Email Resume"} (Email Intake)`,
+      filePath: "email://inbox",
+      fileType: "builder",
+      source: "email_intake",
+      rawText: String(body),
+      anonymizedText,
+      parsedData: {
+        skills,
+        education: [],
+        experience: [],
+        totalExperienceYears: 0,
+        projects: [],
+      },
+      removedPiiFields: [...new Set(["name", ...removedPiiFields])],
+      warnings: ["Pulled automatically from Email Intake inbox."],
+    });
+    resume.integrityReport = runIntegrityCheck(resume);
+    await resume.save();
+
+    const scored = scoreLocalHybrid(resume, job);
+    const application = await Application.findOneAndUpdate(
+      { jobId: job._id, candidateId: candidate._id },
+      {
+        jobId: job._id,
+        candidateId: candidate._id,
+        resumeId: resume._id,
+        score: scored.score,
+        explanation: {
+          matchedSkills: scored.matchedSkills,
+          missingSkills: scored.missingSkills,
+          niceToHaveMatched: [],
+          summary: `Auto-screened from Email Intake (${scored.score.total}/100). Matched ${scored.matchedSkills.length} required skills.`,
+          breakdownText: [
+            `Source: Automated Email Intake (${cleanEmail})`,
+            `Skill Match: ${scored.score.skillScore}/100 × 40%`,
+            `Semantic Fit: ${scored.score.semanticScore}/100 × 40%`,
+            `Experience: ${scored.score.experienceScore}/100 × 20%`,
+          ],
+          semanticMethod: "email-intake-local",
+        },
+        suggestions: scored.missingSkills.length
+          ? [`Highlight experience with: ${scored.missingSkills.join(", ")}.`]
+          : ["Strong match pulled from email intake!"],
+        statusHistory: [
+          {
+            status: "under_review",
+            note: `Auto-ingested from email (${subject || "resume"})`,
+            updatedAt: new Date(),
+          },
+        ],
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    )
+      .populate("candidateId", "name email")
+      .populate("jobId", "title");
+
+    return res.status(201).json({ application, extractedSkills: skills });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/job/:jobId/duplicates (Recruiter owner only)
+ * Spots repeat email submissions & near-identical project/resume wording.
+ */
+const getDuplicateFlagsForJob = async (req, res, next) => {
+  try {
+    const { detectDuplicateApplications } = require("../services/enterpriseService");
+    const { applications } = await fetchFilteredRankedApplications(
+      req.params.jobId,
+      req.user._id,
+      {}
+    );
+    return res.json(detectDuplicateApplications(applications));
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ message: err.message });
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/applications/:id/request-slot (Candidate owner only)
+ * Shortlisted candidate picks a preferred time slot & drafts the invite for recruiter approval.
+ */
+const requestInterviewSlot = async (req, res, next) => {
+  try {
+    const { buildInterviewInviteDraft } = require("../services/enterpriseService");
+    const { slotDate, mode, notes } = req.body;
+    if (!slotDate) {
+      return res.status(400).json({ message: "Please select a preferred date & time" });
+    }
+
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("candidateId", "name email");
+    if (!application) return res.status(404).json({ message: "Application not found" });
+    if (application.candidateId?._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const validMode = ["online", "in_person", "phone"].includes(mode) ? mode : "online";
+    const draft = buildInterviewInviteDraft({
+      candidateName: application.candidateId?.name,
+      jobTitle: application.jobId?.title,
+      company: "",
+      slotDate,
+      mode: validMode,
+      meetingLink: application.interview?.meetingLink || "",
+      notes: notes || "",
+    });
+
+    application.interview = {
+      ...(application.interview || {}),
+      candidateRequestedSlot: new Date(slotDate),
+      mode: validMode,
+      notes: String(notes || "").trim(),
+      inviteDraft: draft,
+      inviteApproved: false,
+    };
+    application.statusHistory.push({
+      status: application.recruiterDecision,
+      note: `Candidate requested interview slot: ${new Date(slotDate).toLocaleString()}`,
+      updatedAt: new Date(),
+    });
+    await application.save();
+
+    return res.json({ application });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/applications/:id/approve-invite (Recruiter owner only)
+ * Approves the drafted invite & confirms the candidate's selected slot!
+ */
+const approveInterviewInvite = async (req, res, next) => {
+  try {
+    const application = await Application.findById(req.params.id).populate("jobId");
+    if (!application) return res.status(404).json({ message: "Application not found" });
+    if (application.jobId?.recruiterId?.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const { meetingLink, inviteDraft } = req.body;
+    const confirmedDate = application.interview?.candidateRequestedSlot || application.interview?.scheduledAt;
+    if (!confirmedDate) {
+      return res.status(400).json({ message: "No requested slot found to approve" });
+    }
+
+    application.interview.scheduledAt = confirmedDate;
+    application.interview.inviteApproved = true;
+    if (meetingLink !== undefined) application.interview.meetingLink = String(meetingLink).trim();
+    if (inviteDraft !== undefined) application.interview.inviteDraft = String(inviteDraft);
+    application.recruiterDecision = "interview";
+    application.statusHistory.push({
+      status: "interview",
+      note: `Recruiter approved invite for ${new Date(confirmedDate).toLocaleString()}`,
+      updatedAt: new Date(),
+    });
+    application.decidedAt = new Date();
+    await application.save();
+
+    return res.json({ application });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   applyToJob,
   getMyApplications,
@@ -604,4 +814,8 @@ module.exports = {
   getProjectDeepDiveQuiz,
   getOverrideLogs,
   getConfidenceMeter,
+  ingestEmailResume,
+  getDuplicateFlagsForJob,
+  requestInterviewSlot,
+  approveInterviewInvite,
 };

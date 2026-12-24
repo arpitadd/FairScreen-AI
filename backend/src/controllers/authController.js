@@ -14,6 +14,7 @@ const sanitizeUser = (user) => ({
   email: user.email,
   role: user.role,
   company: user.company,
+  dataRetentionDays: user.dataRetentionDays || 90,
   createdAt: user.createdAt,
 });
 
@@ -95,4 +96,59 @@ const getMe = async (req, res) => {
   return res.json({ user: sanitizeUser(req.user) });
 };
 
-module.exports = { register, login, getMe };
+/**
+ * PATCH /api/auth/me/retention (Authenticated)
+ * Update candidate auto-delete retention period (30, 90, 180, or 365 days).
+ */
+const updateRetention = async (req, res, next) => {
+  try {
+    const Resume = require("../models/Resume");
+    const days = Number(req.body?.days);
+    if (![30, 90, 180, 365].includes(days)) {
+      return res.status(400).json({ message: "Retention period must be 30, 90, 180, or 365 days" });
+    }
+
+    req.user.dataRetentionDays = days;
+    await req.user.save();
+
+    const newExpiry = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    await Resume.updateMany({ candidateId: req.user._id }, { $set: { expiresAt: newExpiry } });
+
+    return res.json({ user: sanitizeUser(req.user), resumesExpireAt: newExpiry });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * DELETE /api/auth/me/data (Authenticated)
+ * Privacy control: delete resumes only (?scope=resumes) or entire account & all data.
+ */
+const deleteMyData = async (req, res, next) => {
+  try {
+    const Resume = require("../models/Resume");
+    const Application = require("../models/Application");
+    const OverrideLog = require("../models/OverrideLog");
+    const scope = req.query.scope || "account";
+
+    if (scope === "resumes") {
+      await Resume.deleteMany({ candidateId: req.user._id });
+      return res.json({ message: "All your uploaded resumes have been permanently deleted." });
+    }
+
+    const userApps = await Application.find({ candidateId: req.user._id }).select("_id");
+    const appIds = userApps.map((a) => a._id);
+    if (appIds.length > 0) {
+      await OverrideLog.deleteMany({ applicationId: { $in: appIds } });
+    }
+    await Application.deleteMany({ candidateId: req.user._id });
+    await Resume.deleteMany({ candidateId: req.user._id });
+    await User.findByIdAndDelete(req.user._id);
+
+    return res.json({ message: "Your account and all associated data have been permanently deleted." });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+module.exports = { register, login, getMe, updateRetention, deleteMyData };

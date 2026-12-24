@@ -52,6 +52,9 @@ const applicationSchema = new mongoose.Schema(
       meetingLink: { type: String, default: "", trim: true },
       location: { type: String, default: "", trim: true },
       notes: { type: String, default: "", trim: true },
+      candidateRequestedSlot: { type: Date, default: null },
+      inviteDraft: { type: String, default: "" },
+      inviteApproved: { type: Boolean, default: false },
     },
     statusHistory: {
       type: [

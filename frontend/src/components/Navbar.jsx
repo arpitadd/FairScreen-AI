@@ -47,11 +47,17 @@ export default function Navbar() {
                 <Link to="/candidate/applications" className="text-slate-600 hover:text-indigo-700">
                   Applications
                 </Link>
+                <Link to="/candidate/privacy" className="text-slate-600 hover:text-indigo-700">
+                  Privacy
+                </Link>
               </>
             ) : (
               <>
                 <Link to="/recruiter" className="text-slate-600 hover:text-indigo-700">
                   Dashboard
+                </Link>
+                <Link to="/recruiter/email-intake" className="text-slate-600 hover:text-indigo-700">
+                  Email Intake
                 </Link>
                 <Link to="/recruiter/fairness" className="text-slate-600 hover:text-indigo-700">
                   Fairness Audit
