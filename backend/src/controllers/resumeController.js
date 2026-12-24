@@ -427,6 +427,58 @@ const getCareerPaths = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/resumes/ocr (Candidate only)
+ * Saves text extracted from a scanned photo/image resume or non-English resume via OCR.
+ */
+const saveOcrResume = async (req, res, next) => {
+  try {
+    const {
+      anonymizeFallbackText,
+      extractSkillsFromText,
+    } = require("../services/finalFeaturesService");
+
+    const { text, originalFileName, language } = req.body;
+    const cleanText = String(text || "").trim();
+    if (cleanText.length < 15) {
+      return res.status(400).json({ message: "OCR text is too short. Please try a clearer image." });
+    }
+
+    const { anonymizedText, removedPiiFields } = anonymizeFallbackText(cleanText);
+    const skills = extractSkillsFromText(anonymizedText);
+
+    const resume = await Resume.create({
+      candidateId: req.user._id,
+      originalFileName: String(originalFileName || "scanned_resume.png").trim(),
+      filePath: "ocr://client",
+      fileType: "ocr",
+      source: "upload",
+      sourceLanguage: String(language || "eng"),
+      rawText: cleanText,
+      anonymizedText,
+      parsedData: {
+        skills,
+        education: [],
+        experience: [],
+        totalExperienceYears: 0,
+        projects: [],
+      },
+      removedPiiFields,
+      warnings: ["Extracted via browser OCR (Tesseract.js) — verify details carefully."],
+    });
+
+    resume.integrityReport = runIntegrityCheck(resume);
+    await resume.save();
+
+    const safeResume = resume.toObject();
+    delete safeResume.rawText;
+
+    return res.status(201).json({ resume: safeResume });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   uploadResume,
   buildResumeFromForm,
@@ -438,4 +490,5 @@ module.exports = {
   checkResumeIntegrity,
   reverseMatchJobs,
   getCareerPaths,
+  saveOcrResume,
 };

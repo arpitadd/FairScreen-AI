@@ -10,6 +10,7 @@ const {
   checkResumeIntegrity,
   reverseMatchJobs,
   getCareerPaths,
+  saveOcrResume,
 } = require("../controllers/resumeController");
 const { protect, authorize } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -20,6 +21,7 @@ router.use(protect);
 
 router.post("/upload", authorize("candidate"), upload.single("resume"), uploadResume);
 router.post("/build", authorize("candidate"), buildResumeFromForm);
+router.post("/ocr", authorize("candidate"), saveOcrResume);
 router.get("/mine", authorize("candidate"), getMyResumes);
 
 router.post("/:id/certificates", authorize("candidate"), addCertificate);

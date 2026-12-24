@@ -103,8 +103,13 @@ const resumeSchema = new mongoose.Schema(
     },
     fileType: {
       type: String,
-      enum: ["pdf", "docx", "builder"],
+      enum: ["pdf", "docx", "builder", "ocr"],
       required: true,
+    },
+    sourceLanguage: {
+      type: String,
+      default: "eng",
+      trim: true,
     },
     githubUsername: {
       type: String,

@@ -53,6 +53,25 @@ export default function CandidateDetail() {
   const [panelResult, setPanelResult] = useState(null);
   const [loadingPanel, setLoadingPanel] = useState(false);
 
+  // Confidence Meter & Project Deep-Dive Quiz
+  const [confidence, setConfidence] = useState(null);
+  const [projectQuiz, setProjectQuiz] = useState(null);
+  const [loadingQuiz, setLoadingQuiz] = useState(false);
+
+  useEffect(() => {
+    api.get(`/applications/${id}/confidence`).then((r) => setConfidence(r.data)).catch(() => {});
+  }, [id]);
+
+  const handleLoadProjectQuiz = async () => {
+    setLoadingQuiz(true);
+    try {
+      const { data } = await api.get(`/applications/${id}/project-quiz`);
+      setProjectQuiz(data);
+    } finally {
+      setLoadingQuiz(false);
+    }
+  };
+
   const handleLoadSecondOpinion = async () => {
     setLoadingPanel(true);
     try {
@@ -232,6 +251,29 @@ export default function CandidateDetail() {
         </div>
         <ScoreBadge score={app.score?.total} />
       </div>
+
+      {/* Confidence Meter */}
+      {confidence && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+            confidence.level === "high"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : confidence.level === "medium"
+              ? "border-amber-200 bg-amber-50 text-amber-900"
+              : "border-rose-200 bg-rose-50 text-rose-900"
+          }`}
+        >
+          <div>
+            <strong>Confidence Meter: {confidence.score}% ({confidence.level.toUpperCase()})</strong>
+            {confidence.needsManualReview && (
+              <span className="ml-2 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                Send for Manual Review
+              </span>
+            )}
+            <div className="mt-0.5 text-[11px] opacity-90">{confidence.reasons.join(" • ")}</div>
+          </div>
+        </div>
+      )}
 
       {/* Explainability Card */}
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
@@ -546,6 +588,44 @@ export default function CandidateDetail() {
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* Project Deep-Dive Quiz (Only the Real Builder Knows This) */}
+      <div className="rounded-xl border border-amber-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Project Deep-Dive Quiz</h2>
+            <p className="text-xs text-slate-500">
+              Generates authenticity questions that only someone who actually built the listed project could answer comfortably.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLoadProjectQuiz}
+            disabled={loadingQuiz}
+            className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
+          >
+            {loadingQuiz ? "Generating..." : projectQuiz ? "Refresh Quiz" : "Generate Builder Quiz"}
+          </button>
+        </div>
+
+        {projectQuiz && (
+          <div className="space-y-3">
+            {projectQuiz.quiz.map((item, i) => (
+              <div key={i} className="rounded-xl border border-amber-100 bg-amber-50/50 p-4 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-slate-900">{item.projectTitle}</span>
+                  <SkillChips skills={item.techStack} variant="bonus" emptyText="" />
+                </div>
+                <ul className="space-y-1.5 text-xs text-slate-700">
+                  {item.questions.map((q, qi) => (
+                    <li key={qi}>• {q}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         )}
       </div>

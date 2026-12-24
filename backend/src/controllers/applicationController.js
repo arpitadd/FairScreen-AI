@@ -267,6 +267,32 @@ const updateDecision = async (req, res, next) => {
     application.decidedAt = new Date();
     await application.save();
 
+    // Auto-log human vs AI disagreement for transparency & auditability
+    try {
+      const OverrideLog = require("../models/OverrideLog");
+      const aiScore = Number(application.score?.total ?? 0);
+      let overrideType = "aligned";
+      if (aiScore < 60 && ["shortlisted", "interview"].includes(decision)) {
+        overrideType = "promoted_low_ai_score";
+      } else if (aiScore >= 70 && decision === "not_selected") {
+        overrideType = "rejected_high_ai_score";
+      }
+      if (overrideType !== "aligned") {
+        await OverrideLog.create({
+          jobId: application.jobId._id,
+          applicationId: application._id,
+          recruiterId: req.user._id,
+          jobTitle: application.jobId.title || "",
+          aiScore,
+          humanDecision: decision,
+          overrideType,
+          reason: String(notes || "").trim(),
+        });
+      }
+    } catch {
+      // Non-blocking audit log
+    }
+
     return res.json({ application });
   } catch (err) {
     return next(err);
@@ -475,6 +501,89 @@ const getFairnessDashboard = async (req, res) => {
   return res.json(getSyntheticFairnessDashboard());
 };
 
+/**
+ * GET /api/applications/:id/why-not-me (Candidate owner only)
+ * Strictly self-only evidence-based explanation (zero other applicant data).
+ */
+const getWhyNotMe = async (req, res, next) => {
+  try {
+    const { buildWhyNotMeExplanation } = require("../services/finalFeaturesService");
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("resumeId");
+    if (!application) return res.status(404).json({ message: "Application not found" });
+    if (application.candidateId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    return res.json(buildWhyNotMeExplanation(application));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/:id/project-quiz (Recruiter or Candidate owner)
+ * Project deep-dive quiz only the real builder can answer comfortably.
+ */
+const getProjectDeepDiveQuiz = async (req, res, next) => {
+  try {
+    const { generateProjectDeepDiveQuiz } = require("../services/finalFeaturesService");
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("resumeId");
+    if (!application) return res.status(404).json({ message: "Application not found" });
+    const isCandidateOwner = application.candidateId.toString() === req.user._id.toString();
+    const isRecruiterOwner = application.jobId?.recruiterId?.toString() === req.user._id.toString();
+    if (!isCandidateOwner && !isRecruiterOwner) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    return res.json(generateProjectDeepDiveQuiz(application.resumeId));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/override-logs (Recruiter only)
+ * Recruiter disagreement log showing where humans overrode the AI's ranking.
+ */
+const getOverrideLogs = async (req, res, next) => {
+  try {
+    const OverrideLog = require("../models/OverrideLog");
+    const logs = await OverrideLog.find({ recruiterId: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    const promotedCount = logs.filter((l) => l.overrideType === "promoted_low_ai_score").length;
+    const rejectedCount = logs.filter((l) => l.overrideType === "rejected_high_ai_score").length;
+
+    return res.json({
+      totalOverrides: logs.length,
+      promotedCount,
+      rejectedCount,
+      logs,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/:id/confidence (Recruiter or Candidate owner)
+ */
+const getConfidenceMeter = async (req, res, next) => {
+  try {
+    const { computeConfidenceMeter } = require("../services/finalFeaturesService");
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("resumeId");
+    if (!application) return res.status(404).json({ message: "Application not found" });
+    return res.json(computeConfidenceMeter(application.resumeId));
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   applyToJob,
   getMyApplications,
@@ -491,4 +600,8 @@ module.exports = {
   getHiddenGemsForJob,
   getSecondOpinion,
   getFairnessDashboard,
+  getWhyNotMe,
+  getProjectDeepDiveQuiz,
+  getOverrideLogs,
+  getConfidenceMeter,
 };

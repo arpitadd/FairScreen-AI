@@ -4,13 +4,18 @@ import api from "../../api/client";
 
 export default function FairnessDashboard() {
   const [data, setData] = useState(null);
+  const [overrideData, setOverrideData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await api.get("/applications/fairness-dashboard");
-        setData(res.data);
+        const [fairRes, ovRes] = await Promise.all([
+          api.get("/applications/fairness-dashboard"),
+          api.get("/applications/override-logs"),
+        ]);
+        setData(fairRes.data);
+        setOverrideData(ovRes.data);
       } finally {
         setLoading(false);
       }
@@ -103,6 +108,69 @@ export default function FairnessDashboard() {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Recruiter Disagreement Log (Human vs AI Overrides) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Recruiter Disagreement Log</h2>
+                <p className="text-xs text-slate-500">
+                  Tracks every time a human recruiter overrides the AI ranking (e.g., shortlisting a low-scoring candidate or passing on a high-scoring one).
+                </p>
+              </div>
+              {overrideData && (
+                <div className="flex gap-2 text-xs font-semibold">
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800">
+                    Promoted low AI: {overrideData.promotedCount}
+                  </span>
+                  <span className="rounded-full bg-rose-100 px-3 py-1 text-rose-800">
+                    Rejected high AI: {overrideData.rejectedCount}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {!overrideData || overrideData.logs.length === 0 ? (
+              <p className="text-xs italic text-slate-500">
+                No human-vs-AI overrides logged yet. Save a decision that differs from the AI score (e.g., shortlist &lt; 60 or reject ≥ 70) to see it recorded here automatically!
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="py-2 pr-3">Job</th>
+                      <th className="py-2 pr-3">AI Score</th>
+                      <th className="py-2 pr-3">Human Decision</th>
+                      <th className="py-2 pr-3">Override Type</th>
+                      <th className="py-2">Reason / Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overrideData.logs.map((log) => (
+                      <tr key={log._id} className="border-b border-slate-100">
+                        <td className="py-2 pr-3 font-medium text-slate-800">{log.jobTitle}</td>
+                        <td className="py-2 pr-3 font-bold">{log.aiScore.toFixed(1)}</td>
+                        <td className="py-2 pr-3 capitalize">{log.humanDecision.replace("_", " ")}</td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              log.overrideType === "promoted_low_ai_score"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {log.overrideType.replace(/_/g, " ")}
+                          </span>
+                        </td>
+                        <td className="py-2 text-slate-600">{log.reason || "No note recorded"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </>
       )}

@@ -15,6 +15,10 @@ const {
   getHiddenGemsForJob,
   getSecondOpinion,
   getFairnessDashboard,
+  getWhyNotMe,
+  getProjectDeepDiveQuiz,
+  getOverrideLogs,
+  getConfidenceMeter,
 } = require("../controllers/applicationController");
 const { protect, authorize } = require("../middleware/auth");
 
@@ -26,6 +30,7 @@ router.use(protect);
 router.post("/", authorize("candidate"), applyToJob);
 router.get("/mine", authorize("candidate"), getMyApplications);
 router.get("/fairness-dashboard", authorize("recruiter"), getFairnessDashboard);
+router.get("/override-logs", authorize("recruiter"), getOverrideLogs);
 router.get("/job/:jobId/export", authorize("recruiter"), exportRankedCandidatesCsv);
 router.post("/job/:jobId/query", authorize("recruiter"), queryJobCandidates);
 router.post("/job/:jobId/team-builder", authorize("recruiter"), buildProjectTeam);
@@ -39,5 +44,8 @@ router.post("/:id/bias-test", biasStressTestApplication);
 router.get("/:id/ai-interview", getAiInterviewQuestions);
 router.post("/:id/ai-interview/evaluate", evaluateAiInterview);
 router.get("/:id/second-opinion", getSecondOpinion);
+router.get("/:id/why-not-me", authorize("candidate"), getWhyNotMe);
+router.get("/:id/project-quiz", getProjectDeepDiveQuiz);
+router.get("/:id/confidence", getConfidenceMeter);
 
 module.exports = router;

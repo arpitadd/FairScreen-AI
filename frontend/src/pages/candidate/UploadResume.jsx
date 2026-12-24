@@ -1,8 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { UploadCloud, ShieldCheck, FileText } from "lucide-react";
+import { UploadCloud, ShieldCheck, FileText, ScanText } from "lucide-react";
 import api from "../../api/client";
 import SkillChips from "../../components/SkillChips";
+
+const OCR_LANGUAGES = [
+  { code: "eng", label: "English" },
+  { code: "hin", label: "Hindi (हिन्दी)" },
+  { code: "spa", label: "Spanish (Español)" },
+  { code: "fra", label: "French (Français)" },
+  { code: "deu", label: "German (Deutsch)" },
+];
+
+const loadTesseractScript = () =>
+  new Promise((resolve, reject) => {
+    if (window.Tesseract) return resolve(window.Tesseract);
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.onload = () => resolve(window.Tesseract);
+    script.onerror = () => reject(new Error("Could not load Tesseract OCR library."));
+    document.head.appendChild(script);
+  });
 
 export default function UploadResume() {
   const [file, setFile] = useState(null);
@@ -10,6 +28,49 @@ export default function UploadResume() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // OCR / Multilingual state
+  const [ocrFile, setOcrFile] = useState(null);
+  const [ocrLang, setOcrLang] = useState("eng");
+  const [ocrRunning, setOcrRunning] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState("");
+
+  const handleOcrUpload = async (e) => {
+    e.preventDefault();
+    if (!ocrFile) {
+      setError("Please select a JPG or PNG photo of your resume.");
+      return;
+    }
+    setError("");
+    setSuccess("");
+    setOcrRunning(true);
+    setOcrProgress("Loading OCR engine...");
+    try {
+      const Tesseract = await loadTesseractScript();
+      setOcrProgress(`Reading text (${ocrLang.toUpperCase()})...`);
+      const { data } = await Tesseract.recognize(ocrFile, ocrLang, {
+        logger: (m) => {
+          if (m.status === "recognizing text") {
+            setOcrProgress(`Recognizing text: ${Math.round((m.progress || 0) * 100)}%`);
+          }
+        },
+      });
+      await api.post("/resumes/ocr", {
+        text: data.text,
+        originalFileName: ocrFile.name,
+        language: ocrLang,
+      });
+      setSuccess(`Scanned resume (${ocrLang.toUpperCase()}) extracted via OCR and saved!`);
+      setOcrFile(null);
+      setOcrProgress("");
+      await fetchResumes();
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || "OCR extraction failed.");
+      setOcrProgress("");
+    } finally {
+      setOcrRunning(false);
+    }
+  };
 
   const fetchResumes = async () => {
     try {
@@ -99,6 +160,44 @@ export default function UploadResume() {
         >
           {uploading ? "Parsing & Anonymizing..." : "Upload Resume"}
         </button>
+      </form>
+
+      {/* Scanned / Multilingual Photo Resume (Free Browser OCR) */}
+      <form
+        onSubmit={handleOcrUpload}
+        className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-6 space-y-3"
+      >
+        <div className="flex items-center gap-2 text-indigo-900 font-semibold">
+          <ScanText className="h-5 w-5 text-indigo-600" />
+          Scanned or Non-English Resume? (Free OCR)
+        </div>
+        <p className="text-xs text-indigo-800">
+          Upload a clear photo (JPG/PNG) of a printed resume in English, Hindi, Spanish, French, or German. Runs directly in your browser using open-source <strong>Tesseract.js</strong>.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="file"
+            accept=".png,.jpg,.jpeg,.webp"
+            onChange={(e) => setOcrFile(e.target.files?.[0] || null)}
+            className="text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700"
+          />
+          <select
+            value={ocrLang}
+            onChange={(e) => setOcrLang(e.target.value)}
+            className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs"
+          >
+            {OCR_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>{l.label}</option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={ocrRunning}
+            className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            {ocrRunning ? ocrProgress || "Running OCR..." : "Extract & Save via OCR"}
+          </button>
+        </div>
       </form>
 
       <div className="space-y-4">

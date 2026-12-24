@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Lightbulb, Calendar, Video, MapPin, CheckCircle2, Sparkles, Printer } from "lucide-react";
+import { Lightbulb, Calendar, Video, MapPin, CheckCircle2, Sparkles, Printer, HelpCircle } from "lucide-react";
 import api from "../../api/client";
 import ScoreBadge from "../../components/ScoreBadge";
 import SkillChips from "../../components/SkillChips";
@@ -34,6 +34,13 @@ export default function MyApplications() {
   const [loading, setLoading] = useState(true);
   // Map of applicationId -> array of toggled "what-if" skills
   const [simulated, setSimulated] = useState({});
+  // Map of applicationId -> "Ask Why Not Me" response
+  const [whyMap, setWhyMap] = useState({});
+
+  const handleAskWhyNotMe = async (appId) => {
+    const { data } = await api.get(`/applications/${appId}/why-not-me`);
+    setWhyMap((prev) => ({ ...prev, [appId]: data }));
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -294,7 +301,7 @@ export default function MyApplications() {
                   );
                 })()}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => printFeedbackReport(app)}
@@ -302,7 +309,30 @@ export default function MyApplications() {
                   >
                     <Printer className="h-3.5 w-3.5" /> Download Feedback PDF
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAskWhyNotMe(app._id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" /> Ask Why Not Me?
+                  </button>
                 </div>
+
+                {whyMap[app._id] && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs space-y-2">
+                    <div className="font-bold text-amber-900">
+                      Evidence-Based Feedback (Your Data Only)
+                    </div>
+                    <p className="text-[11px] text-amber-700 italic">
+                      {whyMap[app._id].privacyGuarantee}
+                    </p>
+                    <ul className="space-y-1 text-slate-800">
+                      {whyMap[app._id].evidenceBasedReasons.map((r, i) => (
+                        <li key={i}>• {r}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {app.suggestions?.length > 0 && (
                   <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4">
