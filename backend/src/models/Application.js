@@ -46,6 +46,23 @@ const applicationSchema = new mongoose.Schema(
       default: "",
       maxlength: 1000,
     },
+    interview: {
+      scheduledAt: { type: Date, default: null },
+      mode: { type: String, enum: ["online", "in_person", "phone", ""], default: "" },
+      meetingLink: { type: String, default: "", trim: true },
+      location: { type: String, default: "", trim: true },
+      notes: { type: String, default: "", trim: true },
+    },
+    statusHistory: {
+      type: [
+        {
+          status: { type: String, required: true },
+          note: { type: String, default: "" },
+          updatedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
     decidedAt: {
       type: Date,
       default: null,

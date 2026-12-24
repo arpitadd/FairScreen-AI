@@ -30,6 +30,62 @@ const projectSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const certificateSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true },
+    issuer: { type: String, required: true, trim: true },
+    credentialId: { type: String, default: "", trim: true },
+    verificationUrl: { type: String, default: "", trim: true },
+    issueDate: { type: String, default: "", trim: true },
+    status: {
+      type: String,
+      enum: ["verified", "needs_review", "invalid_link", "unverified"],
+      default: "unverified",
+    },
+    statusReason: { type: String, default: "" },
+    trustedDomain: { type: Boolean, default: false },
+    urlReachable: { type: Boolean, default: false },
+    checkedAt: { type: Date, default: null },
+  },
+  { _id: true }
+);
+
+const githubReportSchema = new mongoose.Schema(
+  {
+    username: { type: String, default: "" },
+    profileUrl: { type: String, default: "" },
+    publicRepos: { type: Number, default: 0 },
+    totalStars: { type: Number, default: 0 },
+    followers: { type: Number, default: 0 },
+    topLanguages: { type: [String], default: [] },
+    verifiedSkills: { type: [String], default: [] },
+    unverifiedSkills: { type: [String], default: [] },
+    sampleRepos: {
+      type: [
+        {
+          name: String,
+          language: String,
+          stars: Number,
+          url: String,
+          description: String,
+        },
+      ],
+      default: [],
+    },
+    checkedAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
+const integrityFlagSchema = new mongoose.Schema(
+  {
+    severity: { type: String, enum: ["low", "medium", "high"], default: "low" },
+    code: { type: String, default: "" },
+    message: { type: String, default: "" },
+  },
+  { _id: false }
+);
+
 const resumeSchema = new mongoose.Schema(
   {
     candidateId: {
@@ -83,6 +139,20 @@ const resumeSchema = new mongoose.Schema(
     warnings: {
       type: [String],
       default: [],
+    },
+    certificates: {
+      type: [certificateSchema],
+      default: [],
+    },
+    githubReport: {
+      type: githubReportSchema,
+      default: null,
+    },
+    integrityReport: {
+      score: { type: Number, default: 100 },
+      riskLevel: { type: String, enum: ["clean", "review", "flagged"], default: "clean" },
+      flags: { type: [integrityFlagSchema], default: [] },
+      checkedAt: { type: Date, default: null },
     },
   },
   { timestamps: true }

@@ -66,6 +66,11 @@ const applyToJob = async (req, res, next) => {
     };
 
     // Upsert so re-applying with an updated resume refreshes score & suggestions
+    const existing = await Application.findOne({ jobId: job._id, candidateId: req.user._id });
+    const statusHistory = existing?.statusHistory?.length
+      ? [...existing.statusHistory]
+      : [{ status: "under_review", note: "Application submitted and scored by AI", updatedAt: new Date() }];
+
     const application = await Application.findOneAndUpdate(
       { jobId: job._id, candidateId: req.user._id },
       {
@@ -75,11 +80,12 @@ const applyToJob = async (req, res, next) => {
         score: scoreData,
         explanation: explanationData,
         suggestions: matchResult.suggestions || [],
+        statusHistory,
       },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     )
       .populate("jobId", "title location requiredSkills minExperienceYears status")
-      .populate("resumeId", "originalFileName parsedData removedPiiFields");
+      .populate("resumeId", "originalFileName parsedData removedPiiFields certificates githubReport integrityReport");
 
     return res.status(201).json({ application });
   } catch (err) {
@@ -129,7 +135,10 @@ const fetchFilteredRankedApplications = async (jobId, recruiterId, query) => {
 
   let applications = await Application.find(filter)
     .populate("candidateId", "name email")
-    .populate("resumeId", "originalFileName parsedData removedPiiFields anonymizedText")
+    .populate(
+      "resumeId",
+      "originalFileName parsedData removedPiiFields anonymizedText certificates githubReport integrityReport"
+    )
     .sort({ "score.total": -1, createdAt: 1 });
 
   // Filter by required skill or minimum experience years (stored inside resumeId.parsedData)
@@ -201,7 +210,10 @@ const getApplicationById = async (req, res, next) => {
     const application = await Application.findById(req.params.id)
       .populate("jobId")
       .populate("candidateId", "name email")
-      .populate("resumeId", "originalFileName parsedData removedPiiFields anonymizedText");
+      .populate(
+        "resumeId",
+        "originalFileName parsedData removedPiiFields anonymizedText certificates githubReport integrityReport"
+      );
 
     if (!application) {
       return res.status(404).json({ message: "Application not found" });
@@ -247,6 +259,54 @@ const updateDecision = async (req, res, next) => {
     if (notes !== undefined) {
       application.recruiterNotes = String(notes).trim();
     }
+    application.statusHistory.push({
+      status: decision,
+      note: String(notes || `Status updated to ${decision.replace("_", " ")}`).trim(),
+      updatedAt: new Date(),
+    });
+    application.decidedAt = new Date();
+    await application.save();
+
+    return res.json({ application });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * PATCH /api/applications/:id/interview (Recruiter owner only)
+ * Schedule an interview and automatically set status to "interview".
+ */
+const scheduleInterview = async (req, res, next) => {
+  try {
+    const { scheduledAt, mode, meetingLink, location, notes } = req.body;
+    if (!scheduledAt) {
+      return res.status(400).json({ message: "Interview date & time (scheduledAt) is required" });
+    }
+
+    const application = await Application.findById(req.params.id).populate("jobId");
+    if (!application) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+    if (application.jobId?.recruiterId?.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "You can only schedule interviews for your own jobs" });
+    }
+
+    const validMode = ["online", "in_person", "phone"].includes(mode) ? mode : "online";
+
+    application.interview = {
+      scheduledAt: new Date(scheduledAt),
+      mode: validMode,
+      meetingLink: String(meetingLink || "").trim(),
+      location: String(location || "").trim(),
+      notes: String(notes || "").trim(),
+    };
+    application.recruiterDecision = "interview";
+    application.statusHistory.push({
+      status: "interview",
+      note: `Interview scheduled (${validMode.replace("_", " ")}) for ${new Date(scheduledAt).toLocaleString()}`,
+      updatedAt: new Date(),
+    });
     application.decidedAt = new Date();
     await application.save();
 
@@ -263,4 +323,5 @@ module.exports = {
   exportRankedCandidatesCsv,
   getApplicationById,
   updateDecision,
+  scheduleInterview,
 };

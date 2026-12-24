@@ -1,6 +1,11 @@
 const fs = require("fs");
 const Resume = require("../models/Resume");
 const { parseResumeWithAI } = require("../services/aiService");
+const {
+  verifyCertificate,
+  analyzeGithubProfile,
+  runIntegrityCheck,
+} = require("../services/verificationService");
 
 /**
  * POST /api/resumes/upload (Candidate only)
@@ -44,6 +49,9 @@ const uploadResume = async (req, res, next) => {
       removedPiiFields: aiResult.removed_pii_fields || [],
       warnings: aiResult.warnings || [],
     });
+
+    resume.integrityReport = runIntegrityCheck(resume);
+    await resume.save();
 
     // Exclude rawText from HTTP response to keep PII protected
     const safeResume = resume.toObject();
@@ -198,6 +206,9 @@ const buildResumeFromForm = async (req, res, next) => {
       warnings: [],
     });
 
+    resume.integrityReport = runIntegrityCheck(resume);
+    await resume.save();
+
     const safeResume = resume.toObject();
     delete safeResume.rawText;
 
@@ -242,4 +253,132 @@ const getResumeById = async (req, res, next) => {
   }
 };
 
-module.exports = { uploadResume, buildResumeFromForm, getMyResumes, getResumeById };
+/**
+ * POST /api/resumes/:id/certificates (Candidate owner only)
+ * Adds a certificate and runs automated issuer domain + live link verification.
+ */
+const addCertificate = async (req, res, next) => {
+  try {
+    const resume = await Resume.findById(req.params.id);
+    if (!resume) return res.status(404).json({ message: "Resume not found" });
+    if (resume.candidateId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const { title, issuer, credentialId, verificationUrl, issueDate } = req.body;
+    if (!title || !issuer) {
+      return res.status(400).json({ message: "Certificate title and issuer are required" });
+    }
+
+    const verifiedCert = await verifyCertificate({
+      title,
+      issuer,
+      credentialId,
+      verificationUrl,
+      issueDate,
+    });
+
+    resume.certificates.push(verifiedCert);
+    await resume.save();
+
+    return res.status(201).json({ resume });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * DELETE /api/resumes/:id/certificates/:certId (Candidate owner only)
+ */
+const deleteCertificate = async (req, res, next) => {
+  try {
+    const resume = await Resume.findById(req.params.id);
+    if (!resume) return res.status(404).json({ message: "Resume not found" });
+    if (resume.candidateId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    resume.certificates = resume.certificates.filter(
+      (c) => c._id.toString() !== req.params.certId
+    );
+    await resume.save();
+    return res.json({ resume });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/resumes/:id/github (Candidate owner only)
+ * Analyzes public GitHub repos via free GitHub REST API and verifies claimed skills.
+ */
+const verifyGithubForResume = async (req, res, next) => {
+  try {
+    const resume = await Resume.findById(req.params.id);
+    if (!resume) return res.status(404).json({ message: "Resume not found" });
+    if (resume.candidateId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const username = req.body.username || resume.githubUsername;
+    if (!username) {
+      return res.status(400).json({ message: "Please provide a GitHub username" });
+    }
+
+    let report;
+    try {
+      report = await analyzeGithubProfile(username, resume.parsedData?.skills || []);
+    } catch (ghErr) {
+      const status = ghErr.response?.status;
+      if (status === 404) {
+        return res.status(404).json({ message: "GitHub user not found. Check the username." });
+      }
+      if (status === 403) {
+        return res.status(429).json({ message: "GitHub API rate limit reached. Try again shortly." });
+      }
+      return res.status(502).json({ message: "Could not reach GitHub API right now." });
+    }
+
+    resume.githubUsername = report.username;
+    resume.githubReport = report;
+    await resume.save();
+
+    return res.json({ resume });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/resumes/:id/integrity (Candidate owner or Recruiter)
+ * Re-runs the resume integrity / keyword-stuffing / date-overlap detector.
+ */
+const checkResumeIntegrity = async (req, res, next) => {
+  try {
+    const resume = await Resume.findById(req.params.id);
+    if (!resume) return res.status(404).json({ message: "Resume not found" });
+    if (
+      req.user.role === "candidate" &&
+      resume.candidateId.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    resume.integrityReport = runIntegrityCheck(resume);
+    await resume.save();
+    return res.json({ resume });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+module.exports = {
+  uploadResume,
+  buildResumeFromForm,
+  getMyResumes,
+  getResumeById,
+  addCertificate,
+  deleteCertificate,
+  verifyGithubForResume,
+  checkResumeIntegrity,
+};

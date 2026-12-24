@@ -4,6 +4,10 @@ const {
   buildResumeFromForm,
   getMyResumes,
   getResumeById,
+  addCertificate,
+  deleteCertificate,
+  verifyGithubForResume,
+  checkResumeIntegrity,
 } = require("../controllers/resumeController");
 const { protect, authorize } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -15,6 +19,12 @@ router.use(protect);
 router.post("/upload", authorize("candidate"), upload.single("resume"), uploadResume);
 router.post("/build", authorize("candidate"), buildResumeFromForm);
 router.get("/mine", authorize("candidate"), getMyResumes);
+
+router.post("/:id/certificates", authorize("candidate"), addCertificate);
+router.delete("/:id/certificates/:certId", authorize("candidate"), deleteCertificate);
+router.post("/:id/github", authorize("candidate"), verifyGithubForResume);
+router.post("/:id/integrity", checkResumeIntegrity);
+
 router.get("/:id", getResumeById);
 
 module.exports = router;

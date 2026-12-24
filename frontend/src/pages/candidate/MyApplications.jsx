@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Lightbulb } from "lucide-react";
+import { Lightbulb, Calendar, Video, MapPin, CheckCircle2 } from "lucide-react";
 import api from "../../api/client";
 import ScoreBadge from "../../components/ScoreBadge";
 import SkillChips from "../../components/SkillChips";
@@ -7,10 +7,27 @@ import SkillChips from "../../components/SkillChips";
 const DECISION_LABELS = {
   under_review: { label: "Under Review", cls: "bg-slate-100 text-slate-700" },
   shortlisted: { label: "Shortlisted", cls: "bg-emerald-100 text-emerald-800" },
-  interview: { label: "Interview", cls: "bg-indigo-100 text-indigo-800" },
+  interview: { label: "Interview Scheduled", cls: "bg-indigo-100 text-indigo-800" },
   on_hold: { label: "On Hold", cls: "bg-amber-100 text-amber-800" },
   not_selected: { label: "Not Selected", cls: "bg-rose-100 text-rose-800" },
 };
+
+const TIMELINE_STEPS = [
+  { key: "applied", label: "Applied" },
+  { key: "under_review", label: "Under Review" },
+  { key: "shortlisted", label: "Shortlisted" },
+  { key: "interview", label: "Interview" },
+  { key: "final", label: "Decision" },
+];
+
+function getStepIndex(decision) {
+  if (decision === "under_review") return 1;
+  if (decision === "shortlisted") return 2;
+  if (decision === "interview") return 3;
+  if (decision === "on_hold") return 2;
+  if (decision === "not_selected") return 4;
+  return 1;
+}
 
 export default function MyApplications() {
   const [applications, setApplications] = useState([]);
@@ -37,7 +54,7 @@ export default function MyApplications() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">My Applications & Feedback</h1>
         <p className="text-sm text-slate-500">
-          See how your resume matched each job and get actionable tips to improve it.
+          Track live application status, upcoming interviews, score breakdowns, and improvement tips.
         </p>
       </div>
 
@@ -46,11 +63,14 @@ export default function MyApplications() {
           You haven&apos;t applied to any jobs yet.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {applications.map((app) => {
             const dec = DECISION_LABELS[app.recruiterDecision] || DECISION_LABELS.under_review;
+            const currentStep = getStepIndex(app.recruiterDecision);
+            const hasInterview = Boolean(app.interview?.scheduledAt);
+
             return (
-              <div key={app._id} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+              <div key={app._id} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-semibold text-slate-900">
@@ -67,6 +87,66 @@ export default function MyApplications() {
                     <ScoreBadge score={app.score?.total} />
                   </div>
                 </div>
+
+                {/* Live Status Timeline */}
+                <div className="rounded-xl bg-slate-50 px-4 py-3">
+                  <div className="grid grid-cols-5 gap-1">
+                    {TIMELINE_STEPS.map((step, i) => {
+                      const done = i <= currentStep;
+                      return (
+                        <div key={step.key} className="flex flex-col items-center text-center">
+                          <div
+                            className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
+                              done
+                                ? "bg-indigo-600 text-white"
+                                : "bg-slate-200 text-slate-500"
+                            }`}
+                          >
+                            {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : i + 1}
+                          </div>
+                          <span className={`mt-1 text-[10px] font-medium ${done ? "text-indigo-700" : "text-slate-400"}`}>
+                            {step.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Interview Invite Card */}
+                {hasInterview && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-1.5 text-sm text-indigo-900">
+                    <div className="flex items-center gap-2 font-semibold text-indigo-800">
+                      <Calendar className="h-4 w-4" /> Interview Scheduled
+                    </div>
+                    <p className="text-xs">
+                      <strong>When:</strong> {new Date(app.interview.scheduledAt).toLocaleString()}
+                      {" • "}
+                      <strong className="capitalize">Mode: {app.interview.mode?.replace("_", " ")}</strong>
+                    </p>
+                    {app.interview.meetingLink && (
+                      <p className="flex items-center gap-1 text-xs">
+                        <Video className="h-3.5 w-3.5" />
+                        <a
+                          href={app.interview.meetingLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold underline"
+                        >
+                          Join Meeting Link
+                        </a>
+                      </p>
+                    )}
+                    {app.interview.location && (
+                      <p className="flex items-center gap-1 text-xs">
+                        <MapPin className="h-3.5 w-3.5" /> {app.interview.location}
+                      </p>
+                    )}
+                    {app.interview.notes && (
+                      <p className="text-xs text-indigo-700">{app.interview.notes}</p>
+                    )}
+                  </div>
+                )}
 
                 <p className="text-sm text-slate-600">{app.explanation?.summary}</p>
 

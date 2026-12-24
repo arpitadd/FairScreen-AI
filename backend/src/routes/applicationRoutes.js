@@ -6,6 +6,7 @@ const {
   exportRankedCandidatesCsv,
   getApplicationById,
   updateDecision,
+  scheduleInterview,
 } = require("../controllers/applicationController");
 const { protect, authorize } = require("../middleware/auth");
 
@@ -21,5 +22,6 @@ router.get("/job/:jobId", authorize("recruiter"), getRankedCandidatesForJob);
 
 router.get("/:id", getApplicationById);
 router.patch("/:id/decision", authorize("recruiter"), updateDecision);
+router.patch("/:id/interview", authorize("recruiter"), scheduleInterview);
 
 module.exports = router;

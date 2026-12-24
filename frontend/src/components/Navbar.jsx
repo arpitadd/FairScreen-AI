@@ -35,6 +35,9 @@ export default function Navbar() {
                 <Link to="/candidate/builder" className="text-slate-600 hover:text-indigo-700">
                   Build Resume
                 </Link>
+                <Link to="/candidate/verify" className="text-slate-600 hover:text-indigo-700">
+                  Verify Hub
+                </Link>
                 <Link to="/candidate/applications" className="text-slate-600 hover:text-indigo-700">
                   Applications
                 </Link>

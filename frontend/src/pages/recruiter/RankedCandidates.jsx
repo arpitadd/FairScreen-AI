@@ -180,6 +180,34 @@ export default function RankedCandidates() {
                   <span>Exp: <strong>{app.score?.experienceScore?.toFixed(1)}</strong></span>
                 </div>
 
+                {/* Trust & Verification Badges */}
+                <div className="flex flex-wrap gap-1.5">
+                  {app.resumeId?.certificates?.length > 0 && (
+                    <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                      Certs: {app.resumeId.certificates.filter((c) => c.status === "verified").length}/
+                      {app.resumeId.certificates.length} verified
+                    </span>
+                  )}
+                  {app.resumeId?.githubReport?.username && (
+                    <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      GitHub: {app.resumeId.githubReport.verifiedSkills?.length || 0} skills verified
+                    </span>
+                  )}
+                  {app.resumeId?.integrityReport && (
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${
+                        app.resumeId.integrityReport.riskLevel === "clean"
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                          : app.resumeId.integrityReport.riskLevel === "review"
+                          ? "bg-amber-50 border-amber-200 text-amber-700"
+                          : "bg-rose-50 border-rose-200 text-rose-700"
+                      }`}
+                    >
+                      Integrity: {app.resumeId.integrityReport.score}/100
+                    </span>
+                  )}
+                </div>
+
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
                     <span className="mb-1 block text-[11px] font-semibold uppercase text-emerald-700">
