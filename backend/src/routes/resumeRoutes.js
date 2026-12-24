@@ -1,6 +1,7 @@
 const express = require("express");
 const {
   uploadResume,
+  buildResumeFromForm,
   getMyResumes,
   getResumeById,
 } = require("../controllers/resumeController");
@@ -12,6 +13,7 @@ const router = express.Router();
 router.use(protect);
 
 router.post("/upload", authorize("candidate"), upload.single("resume"), uploadResume);
+router.post("/build", authorize("candidate"), buildResumeFromForm);
 router.get("/mine", authorize("candidate"), getMyResumes);
 router.get("/:id", getResumeById);
 

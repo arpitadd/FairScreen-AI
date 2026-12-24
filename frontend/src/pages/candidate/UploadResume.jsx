@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { UploadCloud, ShieldCheck, FileText } from "lucide-react";
 import api from "../../api/client";
 import SkillChips from "../../components/SkillChips";
@@ -50,11 +51,19 @@ export default function UploadResume() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Upload Your Resume</h1>
-        <p className="text-sm text-slate-500">
-          Supported formats: PDF or DOCX (max 5 MB). Personal details are automatically redacted before AI scoring.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Upload Your Resume</h1>
+          <p className="text-sm text-slate-500">
+            Supported formats: PDF or DOCX (max 5 MB). Personal details are automatically redacted before AI scoring.
+          </p>
+        </div>
+        <Link
+          to="/candidate/builder"
+          className="rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+        >
+          Or Build Resume via Form →
+        </Link>
       </div>
 
       <form

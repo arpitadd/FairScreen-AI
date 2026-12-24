@@ -47,8 +47,18 @@ const resumeSchema = new mongoose.Schema(
     },
     fileType: {
       type: String,
-      enum: ["pdf", "docx"],
+      enum: ["pdf", "docx", "builder"],
       required: true,
+    },
+    githubUsername: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    source: {
+      type: String,
+      enum: ["upload", "builder"],
+      default: "upload",
     },
     rawText: {
       type: String,

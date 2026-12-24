@@ -32,6 +32,9 @@ export default function Navbar() {
                 <Link to="/candidate/resume" className="text-slate-600 hover:text-indigo-700 flex items-center gap-1">
                   <FileText className="h-4 w-4" /> My Resume
                 </Link>
+                <Link to="/candidate/builder" className="text-slate-600 hover:text-indigo-700">
+                  Build Resume
+                </Link>
                 <Link to="/candidate/applications" className="text-slate-600 hover:text-indigo-700">
                   Applications
                 </Link>

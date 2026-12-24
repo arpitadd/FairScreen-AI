@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import JobBoard from "./pages/candidate/JobBoard";
 import UploadResume from "./pages/candidate/UploadResume";
+import ResumeBuilder from "./pages/candidate/ResumeBuilder";
 import MyApplications from "./pages/candidate/MyApplications";
 import RecruiterDashboard from "./pages/recruiter/RecruiterDashboard";
 import PostJob from "./pages/recruiter/PostJob";
@@ -45,6 +46,14 @@ export default function App() {
                 element={
                   <ProtectedRoute role="candidate">
                     <UploadResume />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/candidate/builder"
+                element={
+                  <ProtectedRoute role="candidate">
+                    <ResumeBuilder />
                   </ProtectedRoute>
                 }
               />

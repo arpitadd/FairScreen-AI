@@ -56,6 +56,158 @@ const uploadResume = async (req, res, next) => {
 };
 
 /**
+ * POST /api/resumes/build (Candidate only)
+ * Saves a resume created via the guided Resume Builder form.
+ * Personal fields (name, email, phone, location) are kept out of anonymizedText
+ * and logged in removedPiiFields so bias mitigation remains enforced.
+ */
+const buildResumeFromForm = async (req, res, next) => {
+  try {
+    const {
+      title,
+      fullName,
+      email,
+      phone,
+      location,
+      githubUsername,
+      summary,
+      skills,
+      education,
+      experience,
+      projects,
+    } = req.body;
+
+    const normalizedSkills = [
+      ...new Set(
+        (Array.isArray(skills) ? skills : String(skills || "").split(","))
+          .map((s) => String(s).trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    ];
+
+    const cleanEducation = (Array.isArray(education) ? education : [])
+      .filter((e) => e && (e.degree || e.institution))
+      .map((e) => {
+        const degree = String(e.degree || "").trim();
+        const institution = String(e.institution || "").trim();
+        const year = String(e.year || "").trim();
+        return {
+          degree,
+          institution,
+          year,
+          raw_line: [degree, institution, year].filter(Boolean).join(" — "),
+        };
+      });
+
+    let totalYears = 0;
+    const cleanExperience = (Array.isArray(experience) ? experience : [])
+      .filter((e) => e && (e.role || e.company))
+      .map((e) => {
+        const role = String(e.role || "").trim();
+        const company = String(e.company || "").trim();
+        const duration = String(e.duration || "").trim();
+        const years = Math.max(0, Number(e.years) || 0);
+        const highlights = String(e.highlights || "").trim();
+        totalYears += years;
+        return {
+          role,
+          company,
+          duration,
+          years,
+          raw_line: [role, company, duration, highlights].filter(Boolean).join(" | "),
+        };
+      });
+
+    const cleanProjects = (Array.isArray(projects) ? projects : [])
+      .filter((p) => p && (p.title || p.description))
+      .map((p) => ({
+        title: String(p.title || "").trim(),
+        description: String(p.description || "").trim(),
+        tech_stack: [
+          ...new Set(
+            (Array.isArray(p.techStack) ? p.techStack : String(p.techStack || "").split(","))
+              .map((s) => String(s).trim().toLowerCase())
+              .filter(Boolean)
+          ),
+        ],
+      }));
+
+    if (normalizedSkills.length === 0 && cleanExperience.length === 0 && cleanProjects.length === 0) {
+      return res.status(400).json({
+        message: "Please add at least your skills, experience, or a project before saving.",
+      });
+    }
+
+    // Also include tech stack items from projects inside normalized skills
+    const projectSkills = cleanProjects.flatMap((p) => p.tech_stack);
+    const allSkills = [...new Set([...normalizedSkills, ...projectSkills])];
+
+    // Build audit log of excluded PII fields
+    const removedPiiFields = [];
+    if (fullName) removedPiiFields.push("name");
+    if (email) removedPiiFields.push("email");
+    if (phone) removedPiiFields.push("phone");
+    if (location) removedPiiFields.push("address");
+
+    // Build anonymized text (ONLY qualifications — zero PII)
+    const anonSections = [];
+    if (summary) anonSections.push(`Summary\n${String(summary).trim()}`);
+    if (allSkills.length > 0) anonSections.push(`Technical Skills\n${allSkills.join(", ")}`);
+    if (cleanEducation.length > 0) {
+      anonSections.push(
+        `Education\n${cleanEducation.map((e) => e.raw_line).join("\n")}`
+      );
+    }
+    if (cleanExperience.length > 0) {
+      anonSections.push(
+        `Experience\n${cleanExperience.map((e) => e.raw_line).join("\n")}`
+      );
+    }
+    if (cleanProjects.length > 0) {
+      anonSections.push(
+        `Projects\n${cleanProjects
+          .map((p) => `${p.title}: ${p.description}${p.tech_stack.length ? ` (${p.tech_stack.join(", ")})` : ""}`)
+          .join("\n")}`
+      );
+    }
+    const anonymizedText = anonSections.join("\n\n");
+
+    // Raw text includes header (kept private via select: false)
+    const headerLines = [fullName, email, phone, location].filter(Boolean).join(" | ");
+    const rawText = [headerLines, anonymizedText].filter(Boolean).join("\n\n");
+
+    const fileLabel = String(title || `${fullName || "Builder"} Resume`).trim();
+
+    const resume = await Resume.create({
+      candidateId: req.user._id,
+      originalFileName: fileLabel.endsWith(".pdf") ? fileLabel : `${fileLabel} (Built)`,
+      filePath: "builder://form",
+      fileType: "builder",
+      source: "builder",
+      githubUsername: String(githubUsername || "").trim().replace(/^@/, ""),
+      rawText,
+      anonymizedText,
+      parsedData: {
+        skills: allSkills,
+        education: cleanEducation,
+        experience: cleanExperience,
+        totalExperienceYears: Math.round(Math.min(totalYears, 40) * 100) / 100,
+        projects: cleanProjects,
+      },
+      removedPiiFields,
+      warnings: [],
+    });
+
+    const safeResume = resume.toObject();
+    delete safeResume.rawText;
+
+    return res.status(201).json({ resume: safeResume });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
  * GET /api/resumes/mine (Candidate only)
  */
 const getMyResumes = async (req, res, next) => {
@@ -90,4 +242,4 @@ const getResumeById = async (req, res, next) => {
   }
 };
 
-module.exports = { uploadResume, getMyResumes, getResumeById };
+module.exports = { uploadResume, buildResumeFromForm, getMyResumes, getResumeById };
