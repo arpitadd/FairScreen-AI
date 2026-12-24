@@ -42,11 +42,44 @@ const applyToJob = async (req, res, next) => {
     let matchResult;
     try {
       matchResult = await matchResumeWithAI({ resume, job });
-    } catch (aiErr) {
-      const detail =
-        aiErr.response?.data?.detail ||
-        "AI matching service is unavailable. Make sure FastAPI is running on port 8000.";
-      return res.status(502).json({ message: detail });
+    } catch {
+      // Automatic local hybrid scoring fallback when AI microservice is sleeping/offline
+      const { scoreLocalHybrid } = require("../services/innovationService");
+      const local = scoreLocalHybrid(resume, job);
+      const suggestions = [];
+      if (local.missingSkills.length > 0) {
+        suggestions.push(
+          `Add or highlight experience with these required skills: ${local.missingSkills.slice(0, 5).join(", ")}.`
+        );
+      }
+      if ((resume.parsedData?.projects || []).length === 0) {
+        suggestions.push("Add a Projects section with 2–3 relevant projects and their tech stack.");
+      }
+      if (local.score.experienceScore < 100) {
+        suggestions.push("Highlight internships, open-source work, or major projects to bridge the experience gap.");
+      }
+      matchResult = {
+        score: {
+          total: local.score.total,
+          skill_score: local.score.skillScore,
+          semantic_score: local.score.semanticScore,
+          experience_score: local.score.experienceScore,
+        },
+        explanation: {
+          matched_skills: local.matchedSkills,
+          missing_skills: local.missingSkills,
+          nice_to_have_matched: [],
+          summary: `Match score ${local.score.total.toFixed(1)}/100 (matched ${local.matchedSkills.length} required skills). Note: Scored using built-in Node fallback while AI microservice wakes up.`,
+          breakdown_text: [
+            `Skill Match (${local.score.skillScore.toFixed(1)}/100 × 40%)`,
+            `Semantic Fit (${local.score.semanticScore.toFixed(1)}/100 × 40%, token-cosine fallback)`,
+            `Experience Match (${local.score.experienceScore.toFixed(1)}/100 × 20%)`,
+            "Bias Mitigation: Scoring used anonymized text only.",
+          ],
+          semantic_method: "node-token-cosine-fallback",
+        },
+        suggestions: suggestions.length ? suggestions : ["Strong match for this role!"],
+      };
     }
 
     const scoreData = {

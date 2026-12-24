@@ -5,7 +5,7 @@ const env = require("../config/env");
 
 const aiClient = axios.create({
   baseURL: env.aiServiceUrl,
-  timeout: 60000, // Allow enough time for first embedding inference on CPU
+  timeout: 12000, // Fast timeout so Node fallback kicks in cleanly if AI service is sleeping
 });
 
 /**

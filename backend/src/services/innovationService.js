@@ -184,9 +184,15 @@ const runBiasStressTest = async ({ resume, job }) => {
     { label: "Variant D", name: "Mohammed Khan", gender: "Male (he/him)", college: "Tier-3 Private Institute" },
   ];
 
-  // Score baseline once via AI service (fast + reliable)
-  const baseResult = await matchResumeWithAI({ resume, job });
-  const baseScore = Number(baseResult.score?.total ?? 0);
+  // Score baseline via AI service with automatic local fallback
+  let baseScore = 0;
+  try {
+    const baseResult = await matchResumeWithAI({ resume, job });
+    baseScore = Number(baseResult.score?.total ?? 0);
+  } catch {
+    const local = scoreLocalHybrid(resume, job);
+    baseScore = Number(local.score?.total ?? 0);
+  }
 
   // Also test a strict re-run to confirm determinism
   const results = variants.map((v, idx) => ({

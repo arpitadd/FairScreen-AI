@@ -22,14 +22,18 @@ const uploadResume = async (req, res, next) => {
     try {
       aiResult = await parseResumeWithAI(req.file.path, req.file.originalname);
     } catch (aiErr) {
-      // Remove orphaned file if AI parsing fails
-      if (fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
+      // Automatic Node.js fallback so uploads never fail even if FastAPI/HF Space is sleeping
+      try {
+        const { parseResumeLocalFallback } = require("../services/localParserFallback");
+        aiResult = await parseResumeLocalFallback(req.file.path, req.file.originalname);
+      } catch (fallbackErr) {
+        if (fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+        return res.status(422).json({
+          message: fallbackErr.message || "Could not parse the uploaded file.",
+        });
       }
-      const detail =
-        aiErr.response?.data?.detail ||
-        "AI parsing service is unavailable. Make sure FastAPI is running on port 8000.";
-      return res.status(502).json({ message: detail });
     }
 
     const resume = await Resume.create({
