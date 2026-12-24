@@ -41,6 +41,9 @@ export default function Navbar() {
                 <Link to="/candidate/reverse-match" className="text-slate-600 hover:text-indigo-700">
                   Reverse Match
                 </Link>
+                <Link to="/candidate/career" className="text-slate-600 hover:text-indigo-700">
+                  Career Paths
+                </Link>
                 <Link to="/candidate/applications" className="text-slate-600 hover:text-indigo-700">
                   Applications
                 </Link>
@@ -49,6 +52,9 @@ export default function Navbar() {
               <>
                 <Link to="/recruiter" className="text-slate-600 hover:text-indigo-700">
                   Dashboard
+                </Link>
+                <Link to="/recruiter/fairness" className="text-slate-600 hover:text-indigo-700">
+                  Fairness Audit
                 </Link>
                 <Link to="/recruiter/jobs/new" className="text-slate-600 hover:text-indigo-700">
                   Post Job

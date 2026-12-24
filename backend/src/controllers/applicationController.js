@@ -405,6 +405,76 @@ const evaluateAiInterview = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/applications/job/:jobId/team-builder (Recruiter owner only)
+ * Greedy set-cover picking optimal 3-4 candidates covering all project skills.
+ */
+const buildProjectTeam = async (req, res, next) => {
+  try {
+    const { buildOptimalTeam } = require("../services/advancedService");
+    const { job, applications } = await fetchFilteredRankedApplications(
+      req.params.jobId,
+      req.user._id,
+      {}
+    );
+    const result = buildOptimalTeam(applications, job, req.body?.teamSize || 3);
+    return res.json(result);
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ message: err.message });
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/job/:jobId/hidden-gems (Recruiter owner only)
+ * Surfaces low-ranked candidates with strong projects/GitHub evidence.
+ */
+const getHiddenGemsForJob = async (req, res, next) => {
+  try {
+    const { findHiddenGems } = require("../services/advancedService");
+    const { applications } = await fetchFilteredRankedApplications(
+      req.params.jobId,
+      req.user._id,
+      {}
+    );
+    return res.json(findHiddenGems(applications));
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ message: err.message });
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/:id/second-opinion (Recruiter or Candidate owner)
+ * Three AI judges (HR, Tech Lead, Hiring Manager) score independently.
+ */
+const getSecondOpinion = async (req, res, next) => {
+  try {
+    const { runSecondOpinionPanel } = require("../services/advancedService");
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("resumeId");
+    if (!application) return res.status(404).json({ message: "Application not found" });
+    const isCandidateOwner = application.candidateId.toString() === req.user._id.toString();
+    const isRecruiterOwner = application.jobId?.recruiterId?.toString() === req.user._id.toString();
+    if (!isCandidateOwner && !isRecruiterOwner) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    return res.json(runSecondOpinionPanel(application));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/fairness-dashboard (Recruiter only)
+ * Synthetic test data comparing Biased ATS vs FairScreen AI shortlisting rates.
+ */
+const getFairnessDashboard = async (req, res) => {
+  const { getSyntheticFairnessDashboard } = require("../services/advancedService");
+  return res.json(getSyntheticFairnessDashboard());
+};
+
 module.exports = {
   applyToJob,
   getMyApplications,
@@ -417,4 +487,8 @@ module.exports = {
   biasStressTestApplication,
   getAiInterviewQuestions,
   evaluateAiInterview,
+  buildProjectTeam,
+  getHiddenGemsForJob,
+  getSecondOpinion,
+  getFairnessDashboard,
 };

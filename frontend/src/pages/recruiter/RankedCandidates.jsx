@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Download, ArrowLeft, Eye, EyeOff, MessageSquare, Swords, X } from "lucide-react";
+import { Download, ArrowLeft, Eye, EyeOff, MessageSquare, Swords, X, UsersRound, Gem } from "lucide-react";
 import api from "../../api/client";
 import ScoreBadge from "../../components/ScoreBadge";
 import SkillChips from "../../components/SkillChips";
@@ -34,6 +34,32 @@ export default function RankedCandidates() {
   // Candidate Battle (pick 2 candidates)
   const [selectedIds, setSelectedIds] = useState([]);
   const [showBattle, setShowBattle] = useState(false);
+
+  // Team Builder & Hidden Gems
+  const [teamResult, setTeamResult] = useState(null);
+  const [buildingTeam, setBuildingTeam] = useState(false);
+  const [gemResult, setGemResult] = useState(null);
+  const [loadingGems, setLoadingGems] = useState(false);
+
+  const handleBuildTeam = async (teamSize = 3) => {
+    setBuildingTeam(true);
+    try {
+      const { data } = await api.post(`/applications/job/${jobId}/team-builder`, { teamSize });
+      setTeamResult(data);
+    } finally {
+      setBuildingTeam(false);
+    }
+  };
+
+  const handleFindGems = async () => {
+    setLoadingGems(true);
+    try {
+      const { data } = await api.get(`/applications/job/${jobId}/hidden-gems`);
+      setGemResult(data);
+    } finally {
+      setLoadingGems(false);
+    }
+  };
 
   const fetchCandidates = async (activeFilters = filters) => {
     setLoading(true);
@@ -164,6 +190,22 @@ export default function RankedCandidates() {
           </button>
 
           <button
+            onClick={() => handleBuildTeam(3)}
+            disabled={buildingTeam || applications.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-40"
+          >
+            <UsersRound className="h-4 w-4" /> {buildingTeam ? "Building..." : "Build Team (3)"}
+          </button>
+
+          <button
+            onClick={handleFindGems}
+            disabled={loadingGems || applications.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
+          >
+            <Gem className="h-4 w-4" /> {loadingGems ? "Scanning..." : "Hidden Gems"}
+          </button>
+
+          <button
             onClick={handleExportCsv}
             disabled={exporting || applications.length === 0}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -232,6 +274,74 @@ export default function RankedCandidates() {
           </div>
         )}
       </div>
+
+      {/* Team Builder Results */}
+      {teamResult && (
+        <div className="rounded-xl border border-indigo-200 bg-white p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <UsersRound className="h-5 w-5 text-indigo-600" />
+              Optimal Team of {teamResult.teamSize} — {teamResult.coveragePct}% Skill Coverage
+            </h2>
+            <button onClick={() => setTeamResult(null)} className="text-slate-400 hover:text-slate-700">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {teamResult.team.map((member, i) => (
+              <div key={member.applicationId} className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3 text-xs space-y-1.5">
+                <div className="font-bold text-slate-900">
+                  #{i + 1} {blindMode ? "Blind Candidate" : member.candidateName}
+                </div>
+                <div className="text-slate-600">Score: <strong>{member.score.toFixed(1)}/100</strong></div>
+                <div className="text-[11px] font-semibold text-indigo-700">Adds Unique Skills:</div>
+                <SkillChips skills={member.uniqueSkillsAdded} variant="bonus" emptyText="Reinforces core skills" />
+              </div>
+            ))}
+          </div>
+          {teamResult.uncoveredSkills?.length > 0 && (
+            <p className="text-xs text-rose-700">
+              Still uncovered: <strong>{teamResult.uncoveredSkills.join(", ")}</strong>
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Rejected Gem Finder Results */}
+      {gemResult && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-amber-900 flex items-center gap-2">
+              <Gem className="h-5 w-5 text-amber-600" />
+              Hidden Gems Found ({gemResult.totalGems})
+            </h2>
+            <button onClick={() => setGemResult(null)} className="text-amber-700 hover:text-amber-900">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          {gemResult.gems.length === 0 ? (
+            <p className="text-xs text-amber-800">
+              No low-ranked hidden gems found right now (all strong-project candidates are already ranked well!).
+            </p>
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {gemResult.gems.map((g) => (
+                <li key={g.applicationId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white border border-amber-200 p-3">
+                  <div>
+                    <div className="font-bold text-slate-900">
+                      {blindMode ? "Blind Candidate" : g.candidateName} (Score: {g.score.toFixed(1)})
+                    </div>
+                    <p className="text-slate-600">{g.reason}</p>
+                  </div>
+                  <Link to={`/recruiter/applications/${g.applicationId}`} className="font-semibold text-indigo-600 hover:underline">
+                    Review →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Filters */}
       <form

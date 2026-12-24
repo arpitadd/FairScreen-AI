@@ -9,11 +9,13 @@ import UploadResume from "./pages/candidate/UploadResume";
 import ResumeBuilder from "./pages/candidate/ResumeBuilder";
 import VerifyProfile from "./pages/candidate/VerifyProfile";
 import ReverseMatch from "./pages/candidate/ReverseMatch";
+import CareerTimeMachine from "./pages/candidate/CareerTimeMachine";
 import MyApplications from "./pages/candidate/MyApplications";
 import RecruiterDashboard from "./pages/recruiter/RecruiterDashboard";
 import PostJob from "./pages/recruiter/PostJob";
 import RankedCandidates from "./pages/recruiter/RankedCandidates";
 import CandidateDetail from "./pages/recruiter/CandidateDetail";
+import FairnessDashboard from "./pages/recruiter/FairnessDashboard";
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -76,6 +78,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/candidate/career"
+                element={
+                  <ProtectedRoute role="candidate">
+                    <CareerTimeMachine />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/candidate/applications"
                 element={
                   <ProtectedRoute role="candidate">
@@ -114,6 +124,14 @@ export default function App() {
                 element={
                   <ProtectedRoute role="recruiter">
                     <CandidateDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/recruiter/fairness"
+                element={
+                  <ProtectedRoute role="recruiter">
+                    <FairnessDashboard />
                   </ProtectedRoute>
                 }
               />

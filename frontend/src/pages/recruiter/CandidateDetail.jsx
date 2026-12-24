@@ -9,6 +9,10 @@ import {
   ShieldAlert,
   Calendar,
   ExternalLink,
+  Scale,
+  Volume2,
+  Mic,
+  MicOff,
 } from "lucide-react";
 import api from "../../api/client";
 import ScoreBadge from "../../components/ScoreBadge";
@@ -38,11 +42,60 @@ export default function CandidateDetail() {
   const [biasResult, setBiasResult] = useState(null);
   const [runningBias, setRunningBias] = useState(false);
 
-  // AI Interviewer state
+  // AI Interviewer + Voice Mock Interview state
   const [aiQuestions, setAiQuestions] = useState([]);
   const [loadingAiQ, setLoadingAiQ] = useState(false);
   const [aiAnswers, setAiAnswers] = useState({});
   const [aiEvals, setAiEvals] = useState({});
+  const [recordingId, setRecordingId] = useState(null);
+
+  // Second Opinion Panel (3 AI Judges)
+  const [panelResult, setPanelResult] = useState(null);
+  const [loadingPanel, setLoadingPanel] = useState(false);
+
+  const handleLoadSecondOpinion = async () => {
+    setLoadingPanel(true);
+    try {
+      const { data } = await api.get(`/applications/${id}/second-opinion`);
+      setPanelResult(data);
+    } finally {
+      setLoadingPanel(false);
+    }
+  };
+
+  const speakQuestion = (text) => {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 0.98;
+    window.speechSynthesis.speak(utter);
+  };
+
+  const toggleVoiceRecord = (qId) => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      window.alert("Voice transcription requires Chrome or Edge browser.");
+      return;
+    }
+    if (recordingId === qId) {
+      setRecordingId(null);
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    setRecordingId(qId);
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setAiAnswers((prev) => ({
+        ...prev,
+        [qId]: prev[qId] ? `${prev[qId]} ${transcript}` : transcript,
+      }));
+    };
+    recognition.onerror = () => setRecordingId(null);
+    recognition.onend = () => setRecordingId(null);
+    recognition.start();
+  };
 
   const handleRunBiasTest = async () => {
     setRunningBias(true);
@@ -280,10 +333,10 @@ export default function CandidateDetail() {
           )}
         </div>
 
-        {/* Integrity Report */}
+        {/* Integrity & Timeline Detective */}
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <ShieldAlert className="h-4 w-4 text-amber-600" /> Integrity Check
+            <ShieldAlert className="h-4 w-4 text-amber-600" /> Integrity & Timeline Detective
           </div>
           <div className="flex items-center gap-2">
             <span className="text-2xl font-bold text-slate-900">
@@ -294,14 +347,19 @@ export default function CandidateDetail() {
             </span>
           </div>
           {(app.resumeId?.integrityReport?.flags || []).length === 0 ? (
-            <p className="text-xs text-emerald-700">No keyword stuffing or timeline anomalies detected.</p>
+            <p className="text-xs text-emerald-700">
+              No keyword stuffing, hidden hacks, or overlapping dates detected.
+            </p>
           ) : (
             <ul className="space-y-1 text-[11px] text-amber-800">
               {app.resumeId.integrityReport.flags.map((f, i) => (
-                <li key={i}>• {f.message}</li>
+                <li key={i}>• <strong>[{f.code}]</strong> {f.message}</li>
               ))}
             </ul>
           )}
+          <p className="text-[10px] text-slate-400">
+            For human review only — flags never auto-reject any candidate.
+          </p>
         </div>
       </div>
 
@@ -492,6 +550,62 @@ export default function CandidateDetail() {
         )}
       </div>
 
+      {/* Second Opinion Panel (3 AI Judges) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+              <Scale className="h-5 w-5 text-indigo-600" /> Second Opinion Panel (3 AI Judges)
+            </h2>
+            <p className="text-xs text-slate-500">
+              HR, Tech Lead, and Hiring Manager score independently so you can see exactly where they agree or disagree.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLoadSecondOpinion}
+            disabled={loadingPanel}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            {loadingPanel ? "Consulting Panel..." : panelResult ? "Re-run Panel" : "Ask 3 AI Judges"}
+          </button>
+        </div>
+
+        {panelResult && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-4 py-2.5 text-xs">
+              <span className="font-bold text-slate-900">Avg: {panelResult.averageScore}/100</span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                  panelResult.spread >= 25
+                    ? "bg-rose-100 text-rose-800"
+                    : panelResult.spread >= 12
+                    ? "bg-amber-100 text-amber-800"
+                    : "bg-emerald-100 text-emerald-800"
+                }`}
+              >
+                {panelResult.disagreementLevel} (Spread: {panelResult.spread} pts)
+              </span>
+              <span className="text-slate-600">{panelResult.summary}</span>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-3">
+              {panelResult.judges.map((j) => (
+                <div key={j.role} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-slate-900">{j.role}</span>
+                    <span className="text-lg font-extrabold text-indigo-700">{j.score}</span>
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-700">{j.verdict}</div>
+                  <p className="text-[11px] text-slate-500">{j.focus}</p>
+                  <p className="text-xs text-slate-700 pt-1 border-t border-slate-200">{j.comment}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* AI Interviewer (Dynamic Questions + Follow-Ups) */}
       <div className="rounded-xl border border-indigo-200 bg-white p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -515,11 +629,36 @@ export default function CandidateDetail() {
           <div className="space-y-4">
             {aiQuestions.map((q, idx) => (
               <div key={q.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800 uppercase">
-                    Q{idx + 1} • {q.category}
-                  </span>
-                  <span className="text-xs text-slate-500">Topic: {q.topic}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800 uppercase">
+                      Q{idx + 1} • {q.category}
+                    </span>
+                    <span className="text-xs text-slate-500">Topic: {q.topic}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => speakQuestion(q.question)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                      title="Read question aloud (Web Speech API)"
+                    >
+                      <Volume2 className="h-3.5 w-3.5 text-indigo-600" /> Read Aloud
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleVoiceRecord(q.id)}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold ${
+                        recordingId === q.id
+                          ? "bg-rose-600 text-white"
+                          : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      }`}
+                      title="Speak answer to transcribe live"
+                    >
+                      {recordingId === q.id ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-rose-600" />}
+                      {recordingId === q.id ? "Listening..." : "Speak Answer"}
+                    </button>
+                  </div>
                 </div>
                 <p className="text-sm font-medium text-slate-900">{q.question}</p>
                 <div className="flex gap-2">

@@ -409,6 +409,24 @@ const reverseMatchJobs = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /api/resumes/:id/career-paths (Candidate owner only)
+ * Career Time Machine: predicts top 3 career paths with missing skills.
+ */
+const getCareerPaths = async (req, res, next) => {
+  try {
+    const { predictCareerPaths } = require("../services/advancedService");
+    const resume = await Resume.findById(req.params.id);
+    if (!resume) return res.status(404).json({ message: "Resume not found" });
+    if (resume.candidateId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    return res.json(predictCareerPaths(resume));
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   uploadResume,
   buildResumeFromForm,
@@ -419,4 +437,5 @@ module.exports = {
   verifyGithubForResume,
   checkResumeIntegrity,
   reverseMatchJobs,
+  getCareerPaths,
 };
