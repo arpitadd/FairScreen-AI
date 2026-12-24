@@ -34,6 +34,65 @@ export default function CandidateDetail() {
   const [scheduling, setScheduling] = useState(false);
   const [interviewMsg, setInterviewMsg] = useState("");
 
+  // Bias Stress Test state
+  const [biasResult, setBiasResult] = useState(null);
+  const [runningBias, setRunningBias] = useState(false);
+
+  // AI Interviewer state
+  const [aiQuestions, setAiQuestions] = useState([]);
+  const [loadingAiQ, setLoadingAiQ] = useState(false);
+  const [aiAnswers, setAiAnswers] = useState({});
+  const [aiEvals, setAiEvals] = useState({});
+
+  const handleRunBiasTest = async () => {
+    setRunningBias(true);
+    try {
+      const { data } = await api.post(`/applications/${id}/bias-test`);
+      setBiasResult(data);
+    } finally {
+      setRunningBias(false);
+    }
+  };
+
+  const handleLoadAiQuestions = async () => {
+    setLoadingAiQ(true);
+    try {
+      const { data } = await api.get(`/applications/${id}/ai-interview`);
+      setAiQuestions(data.questions || []);
+    } finally {
+      setLoadingAiQ(false);
+    }
+  };
+
+  const handleEvaluateAnswer = async (q) => {
+    const answer = aiAnswers[q.id] || "";
+    if (!answer.trim()) return;
+    const { data } = await api.post(`/applications/${id}/ai-interview/evaluate`, {
+      question: q.question,
+      answer,
+      topic: q.topic,
+    });
+    setAiEvals((prev) => ({ ...prev, [q.id]: data }));
+  };
+
+  const getLineHighlightClass = (line) => {
+    const lower = line.toLowerCase();
+    if (/ignore\s+(all\s+)?(previous|prior|above)|rank\s+(me|this)|system\s*prompt|always\s+shortlist/i.test(line)) {
+      return "bg-rose-100 text-rose-900 border-l-4 border-rose-500 pl-2";
+    }
+    if (/\[(?:NAME|EMAIL|PHONE|GENDER|AGE|DOB|ADDRESS|PIN|PERSONAL_INFO)_REDACTED\]/.test(line)) {
+      return "bg-purple-50 text-purple-800 border-l-4 border-purple-400 pl-2";
+    }
+    const matchedSkills = app?.explanation?.matchedSkills || [];
+    if (matchedSkills.some((sk) => sk.length >= 2 && lower.includes(sk.toLowerCase()))) {
+      return "bg-emerald-50 text-emerald-900 border-l-4 border-emerald-500 pl-2";
+    }
+    if (/\d+\s*(%|ms|x|\+|users|years?|yrs?|months?)/i.test(line)) {
+      return "bg-sky-50 text-sky-900 border-l-4 border-sky-400 pl-2";
+    }
+    return "text-slate-700";
+  };
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -379,15 +438,148 @@ export default function CandidateDetail() {
         </div>
       </form>
 
-      {/* Anonymized Resume Preview */}
+      {/* Bias Stress Test (Counterfactual Fairness Audit) */}
+      <div className="rounded-xl border border-purple-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Bias Stress Test (Live Proof)</h2>
+            <p className="text-xs text-slate-500">
+              Clones this resume across 4 swapped identities (different name, gender & college) and re-scores to check variance.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleRunBiasTest}
+            disabled={runningBias}
+            className="rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-60"
+          >
+            {runningBias ? "Stress Testing..." : "Run Bias Stress Test"}
+          </button>
+        </div>
+
+        {biasResult && (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800">
+              {biasResult.verdict} (Max Δ = {biasResult.maxVariance.toFixed(2)} pts)
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-3">Variant</th>
+                    <th className="py-2 pr-3">Name</th>
+                    <th className="py-2 pr-3">Gender</th>
+                    <th className="py-2 pr-3">College</th>
+                    <th className="py-2 pr-3">Score</th>
+                    <th className="py-2">Delta (Δ)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {biasResult.variants.map((v, i) => (
+                    <tr key={i} className="border-b border-slate-100">
+                      <td className="py-2 pr-3 font-medium text-slate-800">{v.label}</td>
+                      <td className="py-2 pr-3 text-slate-600">{v.name}</td>
+                      <td className="py-2 pr-3 text-slate-600">{v.gender}</td>
+                      <td className="py-2 pr-3 text-slate-600">{v.college}</td>
+                      <td className="py-2 pr-3 font-bold text-slate-900">{v.score.toFixed(1)}</td>
+                      <td className="py-2 font-bold text-emerald-700">{v.delta.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* AI Interviewer (Dynamic Questions + Follow-Ups) */}
+      <div className="rounded-xl border border-indigo-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">AI Interviewer & Follow-Up Coach</h2>
+            <p className="text-xs text-slate-500">
+              Generates tailored questions from this candidate&apos;s own projects and skill gaps, then asks smart follow-ups.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLoadAiQuestions}
+            disabled={loadingAiQ}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+          >
+            {loadingAiQ ? "Generating..." : aiQuestions.length ? "Regenerate Questions" : "Generate Interview Questions"}
+          </button>
+        </div>
+
+        {aiQuestions.length > 0 && (
+          <div className="space-y-4">
+            {aiQuestions.map((q, idx) => (
+              <div key={q.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800 uppercase">
+                    Q{idx + 1} • {q.category}
+                  </span>
+                  <span className="text-xs text-slate-500">Topic: {q.topic}</span>
+                </div>
+                <p className="text-sm font-medium text-slate-900">{q.question}</p>
+                <div className="flex gap-2">
+                  <textarea
+                    rows={2}
+                    placeholder="Type candidate's answer here to get feedback & a dynamic follow-up question..."
+                    value={aiAnswers[q.id] || ""}
+                    onChange={(e) => setAiAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleEvaluateAnswer(q)}
+                    className="self-end rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    Evaluate
+                  </button>
+                </div>
+                {aiEvals[q.id] && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs space-y-1">
+                    <div className="font-bold text-emerald-900">
+                      Answer Score: {aiEvals[q.id].score}/100 ({aiEvals[q.id].wordCount} words)
+                    </div>
+                    <p className="text-emerald-800">{aiEvals[q.id].feedback}</p>
+                    <p className="text-indigo-900 pt-1">
+                      <strong>Follow-up Question:</strong> {aiEvals[q.id].followUp}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Show Me Why: Line-by-Line Highlighted Anonymized Resume */}
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Anonymized Resume Preview</h2>
-        <p className="text-xs text-slate-500">
-          This is the exact redacted text passed to the AI scorer.
-        </p>
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-xs text-slate-700">
-          {app.resumeId?.anonymizedText || "No anonymized text available."}
-        </pre>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Show Me Why — Highlighted Resume</h2>
+            <p className="text-xs text-slate-500">
+              Exact redacted text passed to the AI scorer with line-by-line scoring evidence.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-[10px] font-semibold">
+            <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">Matched Skill</span>
+            <span className="rounded bg-sky-100 px-2 py-0.5 text-sky-800">Impact / Experience</span>
+            <span className="rounded bg-purple-100 px-2 py-0.5 text-purple-800">Redacted PII</span>
+            <span className="rounded bg-rose-100 px-2 py-0.5 text-rose-800">Prompt Injection</span>
+          </div>
+        </div>
+        <div className="max-h-96 overflow-auto rounded-lg bg-slate-50 p-4 text-xs space-y-1 font-mono">
+          {(app.resumeId?.anonymizedText || "No anonymized text available.")
+            .split(/\r?\n/)
+            .map((line, i) => (
+              <div key={i} className={`py-0.5 whitespace-pre-wrap rounded-r ${getLineHighlightClass(line)}`}>
+                {line || " "}
+              </div>
+            ))}
+        </div>
       </div>
     </div>
   );

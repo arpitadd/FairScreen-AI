@@ -342,15 +342,18 @@ export default function VerifyProfile() {
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <div className="mb-1 text-xs font-semibold uppercase text-emerald-700">
-                  Skills Verified in Code ({current.githubReport.verifiedSkills?.length || 0})
+                  Evidence Found ({current.githubReport.verifiedSkills?.length || 0})
                 </div>
-                <SkillChips skills={current.githubReport.verifiedSkills} variant="matched" emptyText="No matching repos yet" />
+                <SkillChips skills={current.githubReport.verifiedSkills} variant="matched" emptyText="No matching public repos" />
               </div>
               <div>
-                <div className="mb-1 text-xs font-semibold uppercase text-slate-500">
-                  Top Repo Languages
+                <div className="mb-1 text-xs font-semibold uppercase text-amber-700">
+                  No Public Evidence ({current.githubReport.unverifiedSkills?.length || 0})
                 </div>
-                <SkillChips skills={current.githubReport.topLanguages} variant="bonus" />
+                <SkillChips skills={current.githubReport.unverifiedSkills} variant="default" emptyText="All claimed skills have repo evidence!" />
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Missing public code does not prove a candidate lied (work may be private or coursework).
+                </p>
               </div>
             </div>
 

@@ -50,7 +50,13 @@ const uploadResume = async (req, res, next) => {
       warnings: aiResult.warnings || [],
     });
 
-    resume.integrityReport = runIntegrityCheck(resume);
+    let fileBuffer = null;
+    try {
+      fileBuffer = fs.readFileSync(req.file.path);
+    } catch {
+      fileBuffer = null;
+    }
+    resume.integrityReport = runIntegrityCheck(resume, fileBuffer);
     await resume.save();
 
     // Exclude rawText from HTTP response to keep PII protected
@@ -372,6 +378,37 @@ const checkResumeIntegrity = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/resumes/:id/reverse-match (Candidate owner only)
+ * Ranks ALL open jobs against a single resume in one click.
+ */
+const reverseMatchJobs = async (req, res, next) => {
+  try {
+    const Job = require("../models/Job");
+    const { scoreLocalHybrid } = require("../services/innovationService");
+
+    const resume = await Resume.findById(req.params.id);
+    if (!resume) return res.status(404).json({ message: "Resume not found" });
+    if (resume.candidateId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const openJobs = await Job.find({ status: "open" }).populate("recruiterId", "company name");
+    const rankedJobs = openJobs
+      .map((job) => scoreLocalHybrid(resume, job))
+      .sort((a, b) => b.score.total - a.score.total);
+
+    return res.json({
+      resumeId: resume._id,
+      resumeName: resume.originalFileName,
+      totalJobs: rankedJobs.length,
+      rankedJobs,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   uploadResume,
   buildResumeFromForm,
@@ -381,4 +418,5 @@ module.exports = {
   deleteCertificate,
   verifyGithubForResume,
   checkResumeIntegrity,
+  reverseMatchJobs,
 };

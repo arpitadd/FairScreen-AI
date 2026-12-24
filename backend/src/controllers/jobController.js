@@ -150,4 +150,18 @@ const deleteJob = async (req, res, next) => {
   }
 };
 
-module.exports = { listJobs, getJobById, createJob, updateJob, deleteJob };
+/**
+ * POST /api/jobs/check-bias (Recruiter only)
+ * Analyzes a job description for exclusionary/gendered language & unrealistic experience.
+ */
+const checkJobBias = async (req, res, next) => {
+  try {
+    const { checkJobDescriptionBias } = require("../services/innovationService");
+    const result = checkJobDescriptionBias(req.body || {});
+    return res.json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+module.exports = { listJobs, getJobById, createJob, updateJob, deleteJob, checkJobBias };

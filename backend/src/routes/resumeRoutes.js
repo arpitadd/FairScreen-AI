@@ -8,6 +8,7 @@ const {
   deleteCertificate,
   verifyGithubForResume,
   checkResumeIntegrity,
+  reverseMatchJobs,
 } = require("../controllers/resumeController");
 const { protect, authorize } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -24,6 +25,7 @@ router.post("/:id/certificates", authorize("candidate"), addCertificate);
 router.delete("/:id/certificates/:certId", authorize("candidate"), deleteCertificate);
 router.post("/:id/github", authorize("candidate"), verifyGithubForResume);
 router.post("/:id/integrity", checkResumeIntegrity);
+router.post("/:id/reverse-match", authorize("candidate"), reverseMatchJobs);
 
 router.get("/:id", getResumeById);
 

@@ -15,6 +15,24 @@ export default function PostJob() {
   });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [biasReport, setBiasReport] = useState(null);
+  const [checkingBias, setCheckingBias] = useState(false);
+
+  const handleCheckBias = async () => {
+    setCheckingBias(true);
+    setBiasReport(null);
+    try {
+      const { data } = await api.post("/jobs/check-bias", {
+        title: form.title,
+        description: form.description,
+        minExperienceYears: Number(form.minExperienceYears) || 0,
+        requiredSkills: form.requiredSkills,
+      });
+      setBiasReport(data);
+    } finally {
+      setCheckingBias(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -143,6 +161,61 @@ export default function PostJob() {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
             />
           </div>
+        </div>
+
+        {/* Job Description Bias Checker */}
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-indigo-900">Job Description Bias Checker</h2>
+              <p className="text-xs text-indigo-700">
+                Flags gendered/exclusionary phrasing and unrealistic experience before publishing.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCheckBias}
+              disabled={checkingBias || (!form.title && !form.description)}
+              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {checkingBias ? "Scanning..." : "Check JD for Bias"}
+            </button>
+          </div>
+
+          {biasReport && (
+            <div className="space-y-2 rounded-lg bg-white p-3 border border-indigo-100">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-bold text-slate-900">
+                  Fairness Score: {biasReport.fairnessScore}/100
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 font-semibold capitalize ${
+                    biasReport.status === "inclusive"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : biasReport.status === "needs_review"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-rose-100 text-rose-800"
+                  }`}
+                >
+                  {biasReport.status.replace("_", " ")}
+                </span>
+              </div>
+              {biasReport.issues.length === 0 ? (
+                <p className="text-xs text-emerald-700">
+                  Great! No exclusionary language or unrealistic requirements found.
+                </p>
+              ) : (
+                <ul className="space-y-1.5 text-xs">
+                  {biasReport.issues.map((issue, idx) => (
+                    <li key={idx} className="rounded bg-amber-50 border border-amber-200 p-2 text-amber-900">
+                      <strong>[{issue.severity.toUpperCase()}] {issue.category}:</strong>{" "}
+                      &quot;{issue.phrase}&quot; — {issue.suggestion}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-2">

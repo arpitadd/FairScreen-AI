@@ -316,6 +316,95 @@ const scheduleInterview = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/applications/job/:jobId/query (Recruiter owner only)
+ * Natural-language Recruiter Chat over the candidate pool with exact resume evidence.
+ */
+const queryJobCandidates = async (req, res, next) => {
+  try {
+    const { queryCandidatePool } = require("../services/innovationService");
+    const { question } = req.body;
+    const { applications } = await fetchFilteredRankedApplications(
+      req.params.jobId,
+      req.user._id,
+      {}
+    );
+    const result = queryCandidatePool(applications, question);
+    return res.json(result);
+  } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ message: err.message });
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/applications/:id/bias-test (Recruiter owner or Candidate owner)
+ * Counterfactual Bias Stress Test: swaps name, gender & college and checks score delta.
+ */
+const biasStressTestApplication = async (req, res, next) => {
+  try {
+    const { runBiasStressTest } = require("../services/innovationService");
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("resumeId");
+
+    if (!application) return res.status(404).json({ message: "Application not found" });
+
+    const isCandidateOwner = application.candidateId.toString() === req.user._id.toString();
+    const isRecruiterOwner = application.jobId?.recruiterId?.toString() === req.user._id.toString();
+    if (!isCandidateOwner && !isRecruiterOwner) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const result = await runBiasStressTest({
+      resume: application.resumeId,
+      job: application.jobId,
+    });
+    return res.json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/applications/:id/ai-interview (Recruiter owner or Candidate owner)
+ * Generate tailored interview questions from projects & skill gaps.
+ */
+const getAiInterviewQuestions = async (req, res, next) => {
+  try {
+    const { generateInterviewQuestions } = require("../services/innovationService");
+    const application = await Application.findById(req.params.id)
+      .populate("jobId")
+      .populate("resumeId");
+
+    if (!application) return res.status(404).json({ message: "Application not found" });
+    const isCandidateOwner = application.candidateId.toString() === req.user._id.toString();
+    const isRecruiterOwner = application.jobId?.recruiterId?.toString() === req.user._id.toString();
+    if (!isCandidateOwner && !isRecruiterOwner) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const questions = generateInterviewQuestions(application);
+    return res.json({ questions });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/applications/:id/ai-interview/evaluate (Recruiter or Candidate owner)
+ * Evaluate an answer and return a smart follow-up question.
+ */
+const evaluateAiInterview = async (req, res, next) => {
+  try {
+    const { evaluateInterviewAnswer } = require("../services/innovationService");
+    const evaluation = evaluateInterviewAnswer(req.body || {});
+    return res.json(evaluation);
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   applyToJob,
   getMyApplications,
@@ -324,4 +413,8 @@ module.exports = {
   getApplicationById,
   updateDecision,
   scheduleInterview,
+  queryJobCandidates,
+  biasStressTestApplication,
+  getAiInterviewQuestions,
+  evaluateAiInterview,
 };

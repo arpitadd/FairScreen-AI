@@ -8,6 +8,7 @@ import JobBoard from "./pages/candidate/JobBoard";
 import UploadResume from "./pages/candidate/UploadResume";
 import ResumeBuilder from "./pages/candidate/ResumeBuilder";
 import VerifyProfile from "./pages/candidate/VerifyProfile";
+import ReverseMatch from "./pages/candidate/ReverseMatch";
 import MyApplications from "./pages/candidate/MyApplications";
 import RecruiterDashboard from "./pages/recruiter/RecruiterDashboard";
 import PostJob from "./pages/recruiter/PostJob";
@@ -63,6 +64,14 @@ export default function App() {
                 element={
                   <ProtectedRoute role="candidate">
                     <VerifyProfile />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/candidate/reverse-match"
+                element={
+                  <ProtectedRoute role="candidate">
+                    <ReverseMatch />
                   </ProtectedRoute>
                 }
               />

@@ -5,6 +5,7 @@ const {
   createJob,
   updateJob,
   deleteJob,
+  checkJobBias,
 } = require("../controllers/jobController");
 const { protect, authorize } = require("../middleware/auth");
 
@@ -12,6 +13,7 @@ const router = express.Router();
 
 router.use(protect);
 
+router.post("/check-bias", authorize("recruiter"), checkJobBias);
 router.get("/", listJobs);
 router.get("/:id", getJobById);
 router.post("/", authorize("recruiter"), createJob);

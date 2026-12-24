@@ -38,6 +38,9 @@ export default function Navbar() {
                 <Link to="/candidate/verify" className="text-slate-600 hover:text-indigo-700">
                   Verify Hub
                 </Link>
+                <Link to="/candidate/reverse-match" className="text-slate-600 hover:text-indigo-700">
+                  Reverse Match
+                </Link>
                 <Link to="/candidate/applications" className="text-slate-600 hover:text-indigo-700">
                   Applications
                 </Link>

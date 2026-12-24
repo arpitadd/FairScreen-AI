@@ -263,9 +263,17 @@ const analyzeGithubProfile = async (rawUsername, claimedSkills = []) => {
  * Lightweight Resume Integrity & Keyword-Stuffing Detector.
  * Runs locally on parsed/anonymized resume data (zero external APIs).
  */
-const runIntegrityCheck = (resume) => {
+const runIntegrityCheck = (resume, fileBuffer = null) => {
+  const { detectResumeHacks } = require("./innovationService");
   const flags = [];
   let penalty = 0;
+
+  // 0. Prompt injection & PDF hidden white-text hack detection
+  const hackFlags = detectResumeHacks(resume.anonymizedText || "", fileBuffer);
+  for (const hf of hackFlags) {
+    flags.push(hf);
+    penalty += hf.severity === "high" ? 30 : 12;
+  }
 
   const text = String(resume.anonymizedText || "");
   const skills = Array.isArray(resume.parsedData?.skills) ? resume.parsedData.skills : [];
